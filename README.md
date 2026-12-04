@@ -30,6 +30,10 @@ Each build has:
   the code editor, `apps.json` and media. It replaces the sketch's `data/` folder and is uploaded to the board's
   filesystem.
 
+Both work on every board the [Marceau](https://github.com/mimeindustries/Marceau) library supports: ESP32, ESP8266,
+and the Raspberry Pi Pico W and Pico 2 W. On a Pico, choose a Flash Size option with a filesystem of at least 1MB
+(the `data/` folder is about 700KB) before uploading it.
+
 To write straight into a firmware checkout (existing files are overwritten, others are left alone):
 
     npm run build:mearm-wifi -- --out ../MeArm-Wifi/examples/MeArm-WiFi

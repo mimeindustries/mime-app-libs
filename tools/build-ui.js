@@ -246,7 +246,9 @@ async function build(entry) {
 // Same layout as the web.h shipped with the firmware, which includes it and serves the files from webFiles[].
 function webHeader(files) {
   const varName = (name) => name.replace(/^\//, '').replace(/[^A-Za-z0-9_]/g, '_');
-  let out = '#ifdef ESP8266\n\n#include <lib/webFiles.h>\n\n';
+  // No board check: the firmware includes this on every board Marceau supports (ESP32, ESP8266, Pico W and
+  // Pico 2 W). It used to be wrapped in #ifdef ESP8266, which left every other board without its built-in pages.
+  let out = '#include <lib/webFiles.h>\n\n';
   for (const f of files) {
     const bytes = Array.from(f.content, (b) => '0x' + b.toString(16)).join(',');
     out += 'const uint8_t ' + varName(f.name) + '[] PROGMEM = { ' + bytes + ' };\n';
@@ -254,7 +256,7 @@ function webHeader(files) {
   out += 't_webfiles webFiles[] = {\n';
   out += files.map((f) => '  {.filename = "' + f.name + '", .mime = "' + f.mime + '", .len = ' + f.content.length +
     ', .content = &' + varName(f.name) + '[0]}').join(',\n');
-  out += '};\nuint8_t webFileCount = ' + files.length + ';\n\n#endif\n';
+  out += '};\nuint8_t webFileCount = ' + files.length + ';\n';
   return out;
 }
 
