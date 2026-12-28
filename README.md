@@ -28,9 +28,8 @@ Each build has:
   and written as PROGMEM byte arrays. It replaces the sketch's `web.h` and is compiled into the firmware. It starts
   with a comment giving the date and time it was built and the branch and commit it came from, so you can check
   which UI a sketch is about to compile in.
-- `data/`: the apps (Blockly, JavaScript, Python, Snap!, and on Mirobot also Point & Click, Remote Control, Draw an
-  SVG and Calibrate),
-  the code editor, `apps.json` and media. It replaces the sketch's `data/` folder and is uploaded to the board's
+- `data/`: the apps (Blockly, JavaScript, Python, Snap!, Calibrate, and on Mirobot also Point & Click, Remote
+  Control and Draw an SVG), the code editor, `apps.json` and media. It replaces the sketch's `data/` folder and is uploaded to the board's
   filesystem.
 
 Both work on every board the [Marceau](https://github.com/mimeindustries/Marceau) library supports: ESP32, ESP8266,

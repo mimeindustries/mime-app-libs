@@ -113,13 +113,87 @@ appTest('MeArm UI, and the limits', '', 5, async (page, robot) => {
   assert.strictEqual(await move.locator('[name=angle]').inputValue(), '80');
 });
 
+const limits = robot => Object.assign(robot.limits, {right: {min: 0, max: 150, travelMin: 0, travelMax: 150}, left: {min: 0, max: 115, travelMin: 0, travelMax: 115}});
+// Where each joint really is, on an arm whose servos aren't quite right
+const real = {base: {zero: 1545, perDegree: 10.6}, right: {zero: 2440, perDegree: -11.4}, left: {zero: 760, perDegree: 10.9}};
+const position = (robot, joint) => (robot.pulse(joint) - real[joint].zero) / real[joint].perDegree;
+// Nudge a joint until it's lined up, like somebody would
+const lineUp = async (page, robot, joint, angle) => {
+  const box = `#${joint}Cal `;
+  await page.waitForSelector(box + '.next:enabled');
+  for(let i = 0; Math.abs(position(robot, joint) - angle) > 0.26; i++){
+    assert.ok(i < 40, 'it never got there');
+    const by = angle - position(robot, joint), size = [5, 1, 0.5].find(size => size <= Math.abs(by) + 0.25), count = robot.finished.length;
+    await page.click(`${box}.nudge [data-by="${by < 0 ? -size : size}"]`);
+    await until('the nudge', () => robot.finished.length > count);
+  }
+  await page.click(box + '.next');
+};
+
+appTest('calibrating every joint', '?calibrate', 5, async (page, robot) => {
+  for(const [joint, first, second] of [['base', -45, 45], ['right', 90, 135], ['left', 70, 25]]){
+    await page.click(`#${joint}Cal .stepone .start`);
+    await lineUp(page, robot, joint, first);
+    await until('the second one', () => Math.abs(robot.angles[joint] - second) < 0.1);
+    await lineUp(page, robot, joint, second);
+    await page.waitForSelector(`#${joint}Cal .done`);
+    assert.match(await page.textContent(`#${joint}Cal .result`), /^Saved. It was up to \d\.\d\u00b0 out before/);
+  }
+  // Now it goes where it's told, including places that weren't lined up
+  await page.evaluate(() => new Promise(resolve => mearm.moveJointsTo({base: 10, right: 60, left: 90}, state => state === 'complete' && resolve())));
+  for(const [joint, angle] of [['base', 10], ['right', 60], ['left', 90]]) assert.ok(Math.abs(position(robot, joint) - angle) < 1.2, joint + ' ' + position(robot, joint));
+  await page.click('#check button');
+  await until('the check', () => robot.angles.right === 90 && robot.angles.left === 70 && robot.angles.base === 0);
+  await page.click('#reset button');
+  await until('the reset', () => robot.calibration.base.zero === 1500);
+}, limits);
+
+appTest('clicking quickly while calibrating', '?calibrate', 150, async (page, robot) => {
+  await page.click('#baseCal .stepone .start');
+  await page.waitForSelector('#baseCal .next:enabled');
+  await page.evaluate(() => { for(let i = 0; i < 7; i++) document.querySelector('#baseCal [data-by="1"]').click(); });
+  await until('all of them', () => robot.angles.base === -38);
+  assert.ok(robot.moves.length <= 4, robot.moves.join());
+}, limits);
+
+appTest('problems while calibrating', '?calibrate', 5, async (page, robot) => {
+  // Its limits are in the way
+  robot.limits.right.max = 95;
+  await page.click('#rightCal .stepone .start');
+  await page.waitForSelector('#rightCal .next:enabled');
+  await page.click('#rightCal .nudge [data-by="5"]');
+  await until('it to get there', () => robot.angles.right === 95);
+  assert.strictEqual(await page.textContent('#rightCal .error'), '');
+  await page.click('#rightCal .nudge [data-by="1"]');
+  await until('the message', async () => /limits/.test(await page.textContent('#rightCal .error')));
+  // It only got to 95, so this would be a tiny part of a degree for each degree
+  await page.click('#rightCal .next');
+  await page.waitForFunction(() => /45/.test(document.querySelector('#rightCal .instruction').textContent));
+  await page.waitForSelector('#rightCal .next:enabled');
+  await page.click('#rightCal .next');
+  await until('it to be refused', async () => /too far out/.test(await page.textContent('#rightCal .error')));
+  assert.strictEqual(robot.calibration.right.perDegree, -11.11);
+  // Cancelling part way through a move
+  robot.moveTime = 1000;
+  await page.click('#leftCal .stepone .start');
+  await until('the move', () => robot.current);
+  await page.click('#leftCal .cancel');
+  await until('stop', () => robot.commands.at(-1) === 'stop');
+  await page.waitForSelector('#leftCal .stepone .start:enabled');
+}, limits);
+
+appTest('calibrating with older firmware', '?calibrate', 5, async (page, robot) => {
+  await page.waitForSelector('#oldFirmware:not(.hidden)');
+  assert.strictEqual(await page.isVisible('#joints'), false);
+}, robot => { robot.unsupported = ['getCalibration']; });
+
 for(const [name, width, height] of [['phone', 320, 568], ['sideways phone', 700, 360], ['tablet', 768, 1024], ['computer', 1280, 720]]) test(`menus fit on the screen of a ${name}`, async () => {
   const mobile = name !== 'computer';
   const context = await browser.newContext({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
   const robot = new Robot(1);
   await robot.start();
   try {
-    for(const app of ['', '?python']){
+    for(const app of ['', '?python', '?calibrate']){
       const page = await open(context, app);
       await page.waitForLoadState('networkidle');
       const problems = await page.evaluate(() => {
@@ -147,7 +221,7 @@ for(const [name, width, height] of [['phone', 320, 568], ['sideways phone', 700,
 
 appTest('every app loads', '', 2, async (first, robot, context) => {
   await first.waitForSelector('#apps li', {state: 'attached'});
-  for(const name of ['blockly', 'snap', 'python', 'javascript']){
+  for(const name of ['blockly', 'snap', 'python', 'javascript', 'calibrate']){
     const page = await open(context, '?' + name);
     await page.waitForLoadState('networkidle');
     assert.deepStrictEqual(page.problems, [], name);

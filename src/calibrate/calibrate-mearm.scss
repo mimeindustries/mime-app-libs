@@ -1,0 +1,72 @@
+// The Calibrate page for MeArm. It looks like Mirobot's (calibrate.scss), but only changes the page and not the header,
+// which has headings and paragraphs in it as well on MeArm
+#app{
+  max-width:700px;
+  h1,h2{
+    font-weight:bold;
+    font-size:125%;
+  }
+  h1{
+    font-size:175%;
+  }
+  h1,h2,p,.cal{
+    margin:10px 0;
+  }
+  .hidden{
+    display:none;
+  }
+}
+.cal{
+  border:1px solid #DDD;
+  padding:5px;
+  background-color:#EEE;
+  color:#999;
+  .error{
+    color:#D12121;
+  }
+}
+.connected .cal{
+  background-color:#cfffd1;
+  border-color:#a9fdad;
+  color:#000;
+}
+.nudge{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  margin:10px 0;
+}
+.nudge button{
+  min-width:44px;
+  min-height:36px;
+}
+.pose{
+  display:block;
+  width:100%;
+  max-width:260px;
+  margin:10px 0;
+}
+.pose .fixed{
+  stroke:#8a94a3;
+  fill:none;
+  stroke-width:3;
+}
+.pose .guide{
+  stroke:#8a94a3;
+  fill:none;
+  stroke-width:1.5;
+  stroke-dasharray:5 4;
+}
+.pose .other{
+  stroke:#8fc3cd;
+  stroke-width:9;
+  stroke-linecap:round;
+  fill:none;
+}
+.pose .moving{
+  stroke:#e8453c;
+  stroke-width:9;
+  stroke-linecap:round;
+  fill:none;
+}

@@ -51,3 +51,14 @@ test('ignores measurements that are far too big', function(){
   assert.strictEqual(maths.turnAndBalance(1, 0, 200, 1000, 1000), null);
   assert.strictEqual(maths.turnAndBalance(1, 0, 200, NaN, 0), null);
 });
+
+var joints = require('../src/calibrate/joint-maths.js');
+test('MeArm joints', () => {
+  const real = {zero: 2440, perDegree: -11.4}, cal = {zero: 2500, perDegree: -11.11};
+  const sent = angle => (real.zero + real.perDegree * angle - cal.zero) / cal.perDegree;
+  const worked = joints.calibrate(cal, [90, 135].map(angle => ({angle, sent: sent(angle)})));
+  assert.ok(joints.same(worked, real), JSON.stringify(worked));
+  assert.ok(Math.abs(joints.error(cal, worked, 90) - (cal.zero + cal.perDegree * 90 - real.zero) / real.perDegree + 90) < 0.001);
+  assert.ok(Math.abs(joints.error(real, worked, 20)) < 0.001);
+  assert.ok(!joints.same(worked, cal));
+});
