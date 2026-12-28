@@ -326,7 +326,7 @@ function webHeader(files, builtAt) {
   const varName = (name) => name.replace(/^\//, '').replace(/[^A-Za-z0-9_]/g, '_');
 // No board check: the firmware includes this on every board Marceau supports (ESP32, ESP8266, Pico W and
 // Pico 2 W). It used to be wrapped in #ifdef ESP8266, which left every other board without its built-in pages.
-  let out = '#include <lib/webFiles.h>\n\n';
+  let out = buildInfo(builtAt) + '#include <lib/webFiles.h>\n\n';
   for (const f of files) {
     const bytes = Array.from(f.content, (b) => embed ? b : '0x' + b.toString(16)).join(',');
     out += 'const uint8_t ' + varName(f.name) + '[] PROGMEM = { ' + bytes + ' };\n';
