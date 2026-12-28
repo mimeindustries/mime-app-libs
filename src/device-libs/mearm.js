@@ -13,6 +13,10 @@ var MeArm = function(url){
   this.addCmd('getLimits');
   this.addCmd('setLimits');
   this.addCmd('resetLimits');
+  // Which pulse width puts each joint at each angle. See src/mearm-wifi/apps/calibrate.js
+  this.addCmd('getCalibration');
+  this.addCmd('setCalibration');
+  this.addCmd('resetCalibration');
 
   // The joint limits, as last reported by the arm:
   // {"base":{"min":-90,"max":90,"travelMin":-90,"travelMax":90}, ...}.

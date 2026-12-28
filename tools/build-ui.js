@@ -54,7 +54,10 @@ const TARGETS = {
     snap: 'snap/mearm-snap.js',
     builtin: [],
     python: ['python/mearm.py', 'python/_mearm.js'],
-    apps: []
+    apps: [
+      { name: 'calibrate.js.gz', js: ['calibrate/joint-maths.js', 'mearm-wifi/apps/calibrate.js'] },
+      { name: 'calibrate.css.gz', scss: ['calibrate/calibrate-mearm.scss'] }
+    ]
   },
   mirobot: {
     dir: 'mirobot',
