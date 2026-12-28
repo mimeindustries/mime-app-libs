@@ -20,7 +20,7 @@ if(window.location.hash !== ''){
 }
 
 /*
-  Update the links so that they preserve the language and mirobot config
+  Update the links so that they preserve the language and Mirobot config
 */
 var updateLinks = function(){
   [].forEach.call(document.links, function(l) {
@@ -36,7 +36,7 @@ var updateLinks = function(){
     }
     // Add the query for the language
     l.href += document.location.search;
-    // Add the hash for configuring Mirobot    
+    // Add the hash for configuring Mirobot
     l.href += document.location.hash;
   });
 }
@@ -55,31 +55,53 @@ var remove = function(e){
   }
 }
 
+// The address changes whenever the apps are updated, so that the browser doesn't use old copies
+var versioned = function(src){
+  return window.appsVersion ? src + '?v=' + window.appsVersion : src;
+}
+
 var loadFile = function( src, type, cb ){
-  var loaded = false, errored = false, timeout, el;
-  if(type === 'js'){
-    el = document.createElement('script');
-    el.setAttribute("type","text/javascript");
-    el.setAttribute("src", src);
-  }else if(type === 'css'){
-    el = document.createElement("link");
-    el.setAttribute("rel", "stylesheet");
-    el.setAttribute("type", "text/css");
-    el.setAttribute("href", src);
+  var finished = false, tries = 0;
+  var finish = function(loaded){
+    if(finished) return;
+    finished = true;
+    window.clearTimeout(timeout);
+    if(cb) cb(loaded);
   }
-  var noload = function(err) {
-    // handling error when loading script
-    if(!loaded && !errored && cb){
-      cb(false);
+  var load = function(){
+    var el;
+    if(type === 'js'){
+      el = document.createElement('script');
+      el.setAttribute("type","text/javascript");
+      el.setAttribute("src", versioned(src));
+    }else if(type === 'css'){
+      el = document.createElement("link");
+      el.setAttribute("rel", "stylesheet");
+      el.setAttribute("type", "text/css");
+      el.setAttribute("href", versioned(src));
     }
-    errored = true;
+    // The robots drop connections when they're busy, so try again a few times
+    el.onerror = function(){
+      if(finished) return;
+      if(++tries > 3) return finish(false);
+      remove(el);
+      window.setTimeout(load, 500 * tries);
+    }
+    el.onload = function(){ finish(true); }
+    document.getElementsByTagName('head')[0].appendChild(el);
   }
-  el.onerror = noload
-  el.onload = function(){
-    loaded = true;
-    delete timeout;
-    cb(true);
+  var timeout = window.setTimeout(function(){ finish(false); }, 60000);
+  load();
+}
+
+// The header is fixed to the top of the page, and gets taller on phones where the menus go onto another line. The CSS
+// uses this to keep everything else below it
+var trackHeaderHeight = function(){
+  var header = document.getElementById('header');
+  var update = function(){
+    document.documentElement.style.setProperty('--header-height', header.getBoundingClientRect().height + 'px');
   }
-  document.getElementsByTagName('head')[0].appendChild(el);
-  window.setTimeout(noload, 10000);
+  update();
+  if(window.ResizeObserver) new ResizeObserver(update).observe(header);
+  else window.addEventListener('resize', update);
 }

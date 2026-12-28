@@ -29,7 +29,8 @@ html, body{
 }
 
 #app{
-  margin-top: 60px;
+  // The header's height is measured by trackHeaderHeight in base.js
+  margin-top: var(--header-height, 60px);
   padding:10px;
 }
 
@@ -96,6 +97,8 @@ border-top-right-radius: 10px;
 
 /* Header Menu CSS */
 
+$menu-highlight: #E9EBEE;
+
 #menu{
   float:right;
   display:block;
@@ -106,10 +109,11 @@ border-top-right-radius: 10px;
 #menu .menuItem{
   display:inline-block;
   padding:10px 5px 13px;
-  background:#EEE;
   height:100%;
   margin:0 5px 0 0;
   border:0;
+  border-radius:0 0 10px 10px;
+  transition:background-color 0.15s;
   min-width:40px;
   text-align:center;
   position:relative;
@@ -119,15 +123,17 @@ border-top-right-radius: 10px;
   text-decoration:none;
   color:#666;
 }
-#menu .menuItem:hover{
-  background-color:#DDD;
+#menu .menuItem.show{
+  background-color:$menu-highlight;
 }
-#menu .menuItem:hover .icon{
-  text-decoration:none;
-  color:#000;
-}
-#menu .menuItem:hover .subMenu{
-  background-color:#DDD;
+// Touch screens leave the last thing that was tapped highlighted
+@media (hover:hover){
+  #menu .menuItem:hover{
+    background-color:$menu-highlight;
+  }
+  #menu .menuItem:hover .icon{
+    color:#000;
+  }
 }
 
 #menu .show .wrapper{
@@ -136,10 +142,20 @@ border-top-right-radius: 10px;
 
 #menu .wrapper{
   display:none;
-  background-color:#FCFCFC;
+  background-color:#FFF;
+  border-radius:12px;
+  box-shadow:0 8px 28px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.15);
+  padding:6px;
+  // MainMenu.js moves it sideways if it doesn't fit on the screen
   right:0;
+  top:100%;
   position:absolute;
-  margin-top:10px;
+  margin-top:4px;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:calc(100vw - 10px);
+  max-height:80vh;
+  overflow:auto;
   text-align:left;
 }
 
@@ -147,15 +163,18 @@ ul.subMenu li{
   text-align:left;
   padding:7px 12px;
   min-width:200px;
+  box-sizing:border-box;
   cursor:pointer;
+  border-radius:8px;
+  transition:background-color 0.12s;
 }
 ul.subMenu li:hover{
-  background-color:#EEE;
-  cursor:pointer;
+  background-color:#EEF0F3;
 }
-ul.subMenu li.inactive:hover{
-  background-color:#DDD;
-  cursor:pointer;
+// These can't be clicked on
+ul.subMenu li.inactive, #config ul.subMenu li{
+  background-color:transparent;
+  cursor:default;
 }
 ul.subMenu li.inactive{
   text-decoration:none;
@@ -235,7 +254,8 @@ ul.subMenu li.inactive{
   text-align:right;
 }
 #config ul.subMenu li{
-  width:320px;
+  width:344px;
+  max-width:100%;
 }
 #config .showAdvanced{
   font-size:90%;

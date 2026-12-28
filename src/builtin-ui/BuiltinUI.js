@@ -1,3 +1,12 @@
+// Understands whole numbers, decimals and fractions like "3 1/2". Returns NaN for anything else
+var parseNumber = function(input){
+  var res = String(input).trim().match(/^(-?)(?:(\d+\.?\d*|\.\d+)|(?:(\d+) +)?(\d+) *\/ *(\d+))$/);
+  if(!res) return NaN;
+  var num = res[2] ? Number(res[2]) : Number(res[3] || 0) + Number(res[4]) / Number(res[5]);
+  if(!isFinite(num)) return NaN;
+  return res[1] ? -num : num;
+}
+
 var FnInstance = function(fn, el, device){
   this.fn = fn;
   this.el = el;
@@ -70,11 +79,10 @@ var BuiltinUI = function(el, device, disableLocalstorage, functions){
   this.following = false;
   this.colliding = false;
   this.store = !disableLocalstorage;
-  this.init();
-
   for(var i=0; i<this.functions.length; i++){
     self.fns[this.functions[i].name] = this.functions[i];
   };
+  this.init();
 }
 
 BuiltinUI.prototype = {
@@ -96,7 +104,12 @@ BuiltinUI.prototype = {
     this.el.classList.add('editor');
     // Sizing and scrolling are handled by BuiltinUI.scss
     this.el.innerHTML = this.mainUI;
-    this.trackHeaderHeight();
+    // Only for robots that draw, which have Preview.js and paper.js
+    this.hasPreview = !!(window.Preview && window.Paper);
+    if(this.hasPreview){
+      qs('.editor .right').insertAdjacentHTML('afterbegin', this.previewSwitchUI);
+      this.el.insertAdjacentHTML('beforeend', this.previewUI);
+    }
 
     this.runner = qs('.editor .run');
     this.pause = qs('.editor .pause');
@@ -111,6 +124,48 @@ BuiltinUI.prototype = {
 
     this.addFunctions();
     this.resumeProgram();
+    if(this.hasPreview) this.initPreview();
+  },
+  initPreview: function(){
+    var self = this;
+    var program = qs('.editor ol.program');
+    var update = function(){
+      // Wait for it to be dropped
+      if(!document.body.classList.contains('dragging')) self.updatePreview();
+    }
+    // Blocks being added, moved or removed, and any change to what's in them, including while it's being typed
+    new MutationObserver(update).observe(program, {childList: true, subtree: true});
+    program.addEventListener('input', update);
+    program.addEventListener('change', update);
+
+    var preview = qs('.editor .preview');
+    preview.querySelector('.heading').appendChild(Paper.control());
+    Paper.onChange(update);
+
+    // Turn it on and off, and remember it
+    var on = qs('#previewOn');
+    on.checked = !(this.supportsLocalStorage() && localStorage['device.preview'] === 'off');
+    var toggle = function(){
+      self.el.classList[on.checked ? 'remove' : 'add']('noPreview');
+      update();
+    }
+    on.addEventListener('change', function(){
+      if(self.supportsLocalStorage()) localStorage['device.preview'] = on.checked ? 'on' : 'off';
+      toggle();
+    });
+    toggle();
+  },
+  updatePreview: function(){
+    if(!qs('#previewOn').checked) return;
+    var preview = qs('.editor .preview');
+    // Keep the last one while a number is being changed
+    var ok = Array.prototype.every.call(qsa('.editor ol.program input.number'), function(input){ return !isNaN(parseNumber(input.value)); });
+    preview.classList[ok ? 'remove' : 'add']('waiting');
+    if(!ok) return;
+    var prog = new FnInstance(null, null, null);
+    this.generate(qs('.editor ol.program'), prog);
+    var grid = Preview.draw(preview.querySelector('svg'), Preview.trace(prog), Paper.current());
+    preview.querySelector('.label').style.display = grid ? '' : 'none';
   },
   updateDeviceState: function(){
     if(this.device.ready()){
@@ -119,6 +174,8 @@ BuiltinUI.prototype = {
     }else{
       this.el.classList.remove('ready');
       this.el.classList.add('notReady');
+      // We've lost the device, so whatever it was doing has gone
+      this.progCompleteHandler();
     }
   },
   supportsLocalStorage: function(){
@@ -180,21 +237,6 @@ BuiltinUI.prototype = {
       }
     }
   },
-  // The page header is fixed and its height varies: on a phone the menu wraps onto its own row.
-  // Publish its height as --header-height so the editor can sit just below it and fill the rest.
-  trackHeaderHeight: function(){
-    var header = document.getElementById('header');
-    if(!header) return;
-    var update = function(){
-      document.documentElement.style.setProperty('--header-height', header.getBoundingClientRect().height + 'px');
-    };
-    update();
-    if(window.ResizeObserver){
-      new ResizeObserver(update).observe(header);
-    }else{
-      window.addEventListener('resize', update);
-    }
-  },
   progCompleteHandler: function(e){
     this.runner.style.display = '';
     this.pause.style.display = 'none';
@@ -233,7 +275,7 @@ BuiltinUI.prototype = {
   },
   generateInput: function(conf){
     if(conf.input === 'number'){
-      return '<input type="number" size="4" name="' + conf.name + '" value="' + conf.default + '" />';
+      return '<input type="number" step="any" class="number" size="4" name="' + conf.name + '" value="' + conf.default + '" />';
     }else if(conf.input === 'option'){
       var select = '<select name="'+ conf.name +'">';
       for(var j in conf.values){
@@ -280,16 +322,31 @@ BuiltinUI.prototype = {
   runProgram: function(){
     if(!this.device.ready()) return;
     if(this.following || this.colliding || !this.device){ return; }
-    if(this.paused){
-      this.device.resume();
-    }else{
+    if(this.paused) this.device.resume();
+    if(!this.paused || this.device.msg_stack.length === 0){
+      this.paused = false;
+      if(!this.checkNumbers()) return;
       this.prog = new FnInstance(null, null, null);
       this.generate(qs('.editor ol.program'), this.prog);
-      this.prog.run()
+      this.prog.run();
     }
+    this.paused = false;
+    // There might not have been anything to send
+    if(this.device.msg_stack.length === 0) return;
     this.pause.style.display = '';
     this.runner.style.display = 'none';
-    this.paused = false;
+  },
+  // Highlight anything in the program that isn't a number but should be
+  checkNumbers: function(){
+    var inputs = qsa('.editor ol.program input.number');
+    var firstBad;
+    for(var i=0; i<inputs.length; i++){
+      var ok = !isNaN(parseNumber(inputs[i].value));
+      inputs[i].classList[ok ? 'remove' : 'add']('invalid');
+      if(!ok && !firstBad) firstBad = inputs[i];
+    }
+    if(firstBad) firstBad.focus();
+    return !firstBad;
   },
   pauseProgram: function(){
     if(!this.device.ready()) return;
@@ -367,3 +424,21 @@ BuiltinUI.prototype.mainUI = '\
   </div>\
 </div>\
 ';
+
+BuiltinUI.prototype.previewSwitchUI = '\
+<div class="previewSwitch">\
+  <label for="previewOn">Preview</label>\
+  <div class="onoffswitch">\
+    <input type="checkbox" class="onoffswitch-checkbox" id="previewOn">\
+    <label class="onoffswitch-label" for="previewOn"></label>\
+  </div>\
+</div>';
+
+BuiltinUI.prototype.previewUI = '\
+<div class="preview container">\
+  <div class="heading"><h2>Preview</h2></div>\
+  <div class="paper">\
+    <svg role="img" aria-label="Preview"></svg>\
+    <span class="label">100mm grid</span>\
+  </div>\
+</div>';

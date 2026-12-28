@@ -14,13 +14,20 @@
 // Usage:
 //   npm run build:mearm-wifi
 //   npm run build:mirobot
-//   node tools/build-ui.js <target> [--out <sketch folder>]
+//   node tools/build-ui.js <target> [--out <sketch folder>] [--small | --embed]
+//
+// The filesystem needs to be about 1.5MB. --small makes it fit in 1MB on a Pico W, by leaving out the checking of
+// JavaScript programs while they're being typed, and Blockly's sounds.
+//
+// --embed puts everything in web.h, so there's no data/ folder and the board doesn't need a filesystem. That's for
+// boards with space for a 1.6MB sketch: a Pico W, or a Pico 2 W. It doesn't fit on an ESP8266.
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const { execSync } = require('child_process');
 const { minify } = require('terser');
 const sass = require('sass');
@@ -44,21 +51,38 @@ const TARGETS = {
     baseJs: ['app-framework/menus/nouislider.js', 'app-framework/menus/MeArmControlMenu.js'],
     baseScss: [],
     blockly: ['blockly/mearm-blockly.js', 'blockly/mearm-blocks.js'],
-    snap: { objects: 'snap/objects-mearm.js', extra: 'snap/mearm-snap.js' },
+    snap: 'snap/mearm-snap.js',
+    builtin: [],
+    python: ['python/mearm.py', 'python/_mearm.js'],
     apps: []
   },
   mirobot: {
     dir: 'mirobot',
     device: 'device-libs/mirobot.js',
     // The simulator that draws what Mirobot would do
-    baseJs: ['app-framework/menus/MirobotSimMenu.js'],
+    baseJs: ['app-framework/paper.js', 'app-framework/menus/MirobotSimMenu.js'],
     baseScss: ['app-framework/menus/MirobotSimMenu.scss'],
     blockly: ['blockly/mirobot-blockly.js', 'blockly/mirobot-blocks.js'],
-    snap: { objects: 'snap/objects-mirobot.js', extra: 'snap/mirobot-snap.js' },
+    snap: 'snap/mirobot-snap.js',
+    // Shows what a program will draw next to it
+    builtin: ['builtin-ui/Preview.js'],
+    python: ['python/mirobot.py', 'python/_mirobot.js'],
     apps: [
       { name: 'point-click.js.gz', js: ['point-click/turtle.js', 'mirobot/apps/point-click.js'] },
       { name: 'point-click.css.gz', scss: ['point-click/main.css'] },
-      { name: 'remote.js.gz', js: ['remote/remote.js', 'mirobot/apps/remote.js'] }
+      { name: 'remote.js.gz', js: ['remote/remote.js', 'mirobot/apps/remote.js'] },
+      { name: 'remote.css.gz', scss: ['remote/main.scss'] },
+      { name: 'svg-draw.js.gz', js: [
+        'svg-draw/en.js',
+        'svg-draw/converter.js',
+        'svg-draw/importer.js',
+        'svg-draw/drawings.js',
+        'svg-draw/SvgDraw.js',
+        'mirobot/apps/svg-draw.js'
+      ]},
+      { name: 'svg-draw.css.gz', scss: ['svg-draw/main.css'] },
+      { name: 'calibrate.js.gz', js: ['calibrate/calibration-maths.js', 'mirobot/apps/calibrate.js'] },
+      { name: 'calibrate.css.gz', scss: ['calibrate/calibrate.scss'] }
     ]
   }
 };
@@ -95,6 +119,7 @@ function firmwareFiles(t) {
     { name: '/BuiltinUI.css.gz', mime: 'text/css', scss: ['builtin-ui/BuiltinUI.scss'] },
     { name: '/BuiltinUI.js.gz', mime: 'application/javascript', js: [
       'builtin-ui/DraggableList.js',
+      ...t.builtin,
       'builtin-ui/BuiltinUI.js',
       t.dir + '/apps/builtin.js'
     ]}
@@ -108,64 +133,53 @@ function dataFiles(t) {
 
     // Apps listed in apps.json, loaded by index.html as /a/<id>.js
     { name: 'blockly.js.gz', js: [
-      'blockly/blockly_compressed.js',
-      'blockly/blocks_compressed.js',
-      'blockly/javascript_compressed.js',
-      'blockly/msg/js/en.js',
+      'blockly/13.5.1/blockly_compressed.js',
+      'blockly/13.5.1/blocks_compressed.js',
+      'blockly/13.5.1/javascript_compressed.js',
+      'blockly/13.5.1/msg/en.js',
       ...t.blockly,
       t.dir + '/apps/blockly.js'
     ]},
     { name: 'javascript.js.gz', js: [t.dir + '/apps/javascript.js'] },
     { name: 'python.js.gz', js: [
-      'python/skulpt/skulpt.min.js',
-      'python/skulpt/skulpt-stdlib.js',
+      'python/skulpt/1.2.0/skulpt.min.js',
+      { pythonLibrary: 'python/skulpt/1.2.0/skulpt-stdlib.js', modules: t.python },
+      'python/runner.js',
       t.dir + '/apps/python.js'
     ]},
     { name: 'snap.js.gz', js: [
-      'snap/morphic.js',
-      'snap/locale.js',
-      'snap/widgets.js',
-      'snap/blocks.js',
-      'snap/threads.js',
-      t.snap.objects,
-      'snap/gui.js',
-      'snap/paint.js',
-      'snap/lists.js',
-      'snap/byob.js',
-      'snap/xml.js',
-      'snap/store.js',
-      'snap/cloud.js',
-      'snap/sha512.js',
-      t.snap.extra,
+      // locale.js replaces functions in morphic.js, so it has to come after it
+      ...[
+        'morphic', 'locale', 'symbols', 'widgets', 'blocks', 'threads', 'objects', 'scenes', 'gui', 'paint', 'lists', 'byob',
+        'tables', 'sketch', 'video', 'maps', 'extensions', 'xml', 'store', 'cloud', 'api', 'embroider', 'sha512'
+      ].map((f) => 'snap/12.4.6/' + f + '.js'),
+      'snap/robot-snap.js',
+      t.snap,
       t.dir + '/apps/snap.js'
     ]},
     ...t.apps,
 
     // Shared by the JavaScript and Python apps
     { name: 'editor.js.gz', js: [
-      'editor/ace-src-min-noconflict/ace.js',
-      'editor/ace-src-min-noconflict/ext-error_marker.js',
-      'editor/ace-src-min-noconflict/theme-xcode.js',
+      'editor/ace/1.45.2/ace.js',
+      'editor/ace/1.45.2/theme-xcode.js',
+      'editor/ace/1.45.2/ext-searchbox.js',
       'editor/editor.js'
     ]},
     { name: 'editor.css.gz', scss: ['editor/editor.scss'] },
-    { name: 'js-mode.js.gz', js: ['editor/ace-src-min-noconflict/mode-javascript.js'] },
-    { name: 'worker-javascript.js.gz', js: ['editor/ace-src-min-noconflict/worker-javascript.js'] },
-    { name: 'py-mode.js.gz', js: ['editor/ace-src-min-noconflict/mode-python.js'] },
-
-    // Loaded by the Snap! app (and by Remote Control on Mirobot)
-    { name: 'remote.css.gz', scss: ['remote/main.scss'] },
-    { name: 'snap/snap_logo_sm.png', copy: 'snap/assets/snap_logo_sm.png' },
-    { name: 'snap/click.wav', copy: 'snap/assets/click.wav' },
+    { name: 'js-mode.js.gz', js: ['editor/ace/1.45.2/mode-javascript.js'] },
+    ...small ? [] : [{ name: 'worker-javascript.js.gz', js: ['editor/ace/1.45.2/worker-javascript.js'] }],
+    { name: 'py-mode.js.gz', js: ['editor/ace/1.45.2/mode-python.js'] },
 
     // Blockly media
-    ...['sprites.png', 'click.mp3', 'delete.mp3', 'disconnect.wav', 'handopen.cur', 'handclosed.cur', 'handdelete.cur']
-      .map((f) => ({ name: 'bm/' + f, copy: 'blockly/media/' + f }))
+    ...['sprites.svg', ...small ? [] : ['click.mp3', 'delete.mp3', 'disconnect.mp3', 'drop.mp3'], 'handopen.cur', 'handclosed.cur', 'handdelete.cur',
+      'delete-icon.svg', 'foldout-icon.svg', 'resize-handle.svg']
+      .map((f) => ({ name: 'bm/' + f, copy: 'blockly/13.5.1/media/' + f }))
   ];
 }
 
 // Files that are already minified are joined as they are.
-const PREMINIFIED = /(\.min\.js|_compressed\.js)$|ace-src-min-noconflict\//;
+const PREMINIFIED = /(\.min\.js|_compressed\.js)$|\/ace\/|skulpt-stdlib/;
 
 const TERSER_OPTIONS = {
   // Each file is a plain script whose top-level names are shared with the other files, so they must not be
@@ -177,15 +191,20 @@ const TERSER_OPTIONS = {
   format: { comments: false }
 };
 
+// Snap!'s copyright notices are kept
+const SNAP_TERSER_OPTIONS = { ...TERSER_OPTIONS, format: { comments: /copyright/i } };
+
 // ---------------------------------------------------------------------------------------------------------------
 
 const args = process.argv.slice(2);
 const targetName = args[0];
 const target = TARGETS[targetName];
 if (!target) {
-  console.error('Usage: node tools/build-ui.js <' + Object.keys(TARGETS).join('|') + '> [--out <folder>]');
+  console.error('Usage: node tools/build-ui.js <' + Object.keys(TARGETS).join('|') + '> [--out <folder>] [--small] [--embed]');
   process.exit(1);
 }
+const small = args.includes('--small');
+const embed = args.includes('--embed');
 const outIndex = args.indexOf('--out');
 const customOut = outIndex !== -1;
 if (customOut && !args[outIndex + 1]) {
@@ -197,16 +216,32 @@ const OUT = customOut ? path.resolve(args[outIndex + 1]) : path.join(ROOT, 'dist
 const srcPath = (rel) => path.join(SRC, rel);
 const read = (rel) => fs.readFileSync(srcPath(rel));
 
+// Python's library, with the robot's module and without the parts that can't be used here
+function pythonLibrary({ pythonLibrary, modules }) {
+  const src = read(pythonLibrary).toString('utf8');
+  const files = JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1)).files;
+  for (const name of Object.keys(files)) {
+    if (/^raise NotImplementedError/.test(files[name]) ||
+      /^src\/lib\/(test|pythonds|webgl|unittest|turtle|processing|image|document|webbrowser|antigravity|urllib)\b/.test(name)) delete files[name];
+  }
+  for (const rel of modules) files['src/lib/' + path.basename(rel)] = read(rel).toString('utf8');
+  return 'Sk.builtinFiles = ' + JSON.stringify({ files }) + ';';
+}
+
 async function buildJs(files) {
   const parts = [];
   for (const rel of files) {
+    if (rel.pythonLibrary) {
+      parts.push(pythonLibrary(rel));
+      continue;
+    }
     const code = read(rel).toString('utf8');
     if (PREMINIFIED.test(rel)) {
       parts.push(code);
       continue;
     }
     try {
-      const result = await minify({ [rel]: code }, TERSER_OPTIONS);
+      const result = await minify({ [rel]: code }, rel.startsWith('snap/') ? SNAP_TERSER_OPTIONS : TERSER_OPTIONS);
       parts.push(result.code);
     } catch (e) {
       throw new Error('Minifying ' + rel + ' failed: ' + e.message + (e.line ? ' (line ' + e.line + ')' : ''));
@@ -227,17 +262,22 @@ function buildCss(files) {
   return Buffer.from(css.join('\n'), 'utf8');
 }
 
-function buildHtml(rel) {
+async function buildHtml(rel) {
+  let html = read(rel).toString('utf8');
+  // Scripts that are part of the page
+  for (const [comment, file] of html.matchAll(/\/\* include (\S+) \*\//g)) {
+    const { code } = await minify(read(file).toString('utf8'), TERSER_OPTIONS);
+    html = html.replace(comment, () => code);
+  }
   // Strip the indentation between tags. The inline script is left as written.
-  const html = read(rel).toString('utf8').replace(/>\s*\n\s*</g, '><');
-  return Buffer.from(html, 'utf8');
+  return Buffer.from(html.replace(/>\s*\n\s*</g, '><'), 'utf8');
 }
 
 async function build(entry) {
   let content;
   if (entry.js) content = await buildJs(entry.js);
   else if (entry.scss) content = buildCss(entry.scss);
-  else if (entry.html) content = buildHtml(entry.html);
+  else if (entry.html) content = await buildHtml(entry.html);
   else content = read(entry.copy);
 
   if (entry.name.endsWith('.gz')) {
@@ -270,14 +310,25 @@ function buildInfo(builtAt) {
     '//   Source: ' + sourceVersion() + '\n\n';
 }
 
+// The type of a file in data/, for when it's served from web.h instead
+const MIME_TYPES = {
+  '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.mp3': 'audio/mpeg', '.cur': 'image/x-icon'
+};
+function embedded(f) {
+  const mime = MIME_TYPES[path.extname(f.name.replace(/\.gz$/, ''))];
+  if (!mime) throw new Error('No type for ' + f.name);
+  return { name: '/a/' + f.name, mime, content: f.content };
+}
+
 // Same layout as the web.h shipped with the firmware, which includes it and serves the files from webFiles[].
 function webHeader(files, builtAt) {
   const varName = (name) => name.replace(/^\//, '').replace(/[^A-Za-z0-9_]/g, '_');
 // No board check: the firmware includes this on every board Marceau supports (ESP32, ESP8266, Pico W and
 // Pico 2 W). It used to be wrapped in #ifdef ESP8266, which left every other board without its built-in pages.
-  let out = '#include <lib/webFiles.h>\n\n';
+  let out = buildInfo(builtAt) + '#include <lib/webFiles.h>\n\n';
   for (const f of files) {
-    const bytes = Array.from(f.content, (b) => '0x' + b.toString(16)).join(',');
+    const bytes = Array.from(f.content, (b) => embed ? b : '0x' + b.toString(16)).join(',');
     out += 'const uint8_t ' + varName(f.name) + '[] PROGMEM = { ' + bytes + ' };\n';
   }
   out += 't_webfiles webFiles[] = {\n';
@@ -291,31 +342,36 @@ const kb = (n) => (n / 1024).toFixed(1).padStart(8) + ' KB';
 
 async function main() {
   if (!customOut) fs.rmSync(OUT, { recursive: true, force: true });
-  fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
+  fs.mkdirSync(OUT, { recursive: true });
 
-  console.log('Building ' + targetName + '\n\nFirmware files (web.h):');
+  console.log('Building ' + targetName + '\n');
   const firmware = [];
-  for (const entry of firmwareFiles(target)) {
-    const content = await build(entry);
-    firmware.push({ name: entry.name, mime: entry.mime, content });
-    console.log(kb(content.length) + '  ' + entry.name);
-  }
-  const builtAt = new Date();
-  fs.writeFileSync(path.join(OUT, 'web.h'), webHeader(firmware, builtAt));
-  const firmwareTotal = firmware.reduce((n, f) => n + f.content.length, 0);
-  console.log(kb(firmwareTotal) + '  total\n');
+  for (const entry of firmwareFiles(target)) firmware.push({ ...entry, content: await build(entry) });
+  const data = [];
+  for (const entry of dataFiles(target)) data.push({ ...entry, content: await build(entry) });
 
-  console.log('Filesystem files (data/):');
-  let dataTotal = 0;
-  for (const entry of dataFiles(target)) {
-    const content = await build(entry);
-    const dest = path.join(OUT, 'data', entry.name);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, content);
-    dataTotal += content.length;
-    console.log(kb(content.length) + '  ' + entry.name);
+  // The page adds this to the addresses of the files. It's made from their contents, so it only changes when they do
+  const hash = crypto.createHash('sha256');
+  for (const f of [...firmware, ...data]) hash.update(f.name + '\0').update(f.content);
+  const version = hash.digest('hex').slice(0, 8);
+  for (const f of firmware) {
+    if (f.html) f.content = Buffer.from(f.content.toString('utf8').replace(/APPS_VERSION/g, version).replace(/SMALL_BUILD/g, small), 'utf8');
   }
-  console.log(kb(dataTotal) + '  total\n');
+
+  const list = (title, files) => {
+    console.log(title);
+    for (const f of files) console.log(kb(f.content.length) + '  ' + f.name);
+    console.log(kb(files.reduce((n, f) => n + f.content.length, 0)) + '  total\n');
+  };
+  const builtAt = new Date();
+  fs.writeFileSync(path.join(OUT, 'web.h'), webHeader(embed ? [...firmware, ...data.map(embedded)] : firmware, builtAt));
+  list('Firmware files (web.h):', firmware);
+  if (!embed) for (const f of data) {
+    const dest = path.join(OUT, 'data', f.name);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, f.content);
+  }
+  list(embed ? 'Apps (also in web.h):' : 'Filesystem files (data/):', data);
 
   console.log('Written to ' + path.relative(process.cwd(), OUT) + '/');
   console.log('web.h built ' + builtAt.toISOString().replace(/\.\d+Z$/, 'Z') + ' from ' + sourceVersion());

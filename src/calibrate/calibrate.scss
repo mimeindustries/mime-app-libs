@@ -1,0 +1,63 @@
+h1{
+    font-weight:bold;
+    font-size:175%;
+  }
+  h2{
+    font-weight:bold;
+    font-size:125%;
+  }
+  h1,h2,p, div.cal{
+    margin:10px 0;
+  }
+  #app{
+    max-width:700px;
+  }
+  .cal{
+    background: color #888;;
+    border: 1px solid;
+    padding:5px;
+  }
+  .connected .cal{
+    background-color:#cfffd1;
+    border-color: #a9fdad;
+    color:#000;
+  }
+  .disconnected .cal{
+    background-color:#EEE;
+    border-color: #DDD;
+    color:#999;
+  }
+  .connected .cal input{
+    color:#000;
+  }
+  .disconnected .cal input{
+    color:#999;
+  }
+  #distance input, #turn input{
+    width:40px;
+  }
+  #slack .wheel{
+    padding:5px 0;
+  }
+  .cal .error{
+    color:#D12121;
+  }
+  .hidden{
+    display:none !important;
+  }
+  .circles{
+    width: 100%;
+    position: relative;
+    vertical-align: top;
+  }
+  .circles .circle{
+    display: inline-block;
+    border:1px solid #999;
+    padding: 5px;
+    margin:10px;
+    background: #EEE;
+    width: 150px;
+    min-height: 245px;
+    text-align: center;
+    vertical-align: top;
+  }

@@ -7,8 +7,25 @@ var MainMenu = function(el, options){
     autohide = true;
   }
   
+  // Menus line up with the right of their icon. Move them if that puts them off the side of the
+  // screen, and make them scroll if they're too tall for it.
+  var fitMenu = function(){
+    var wrapper = el.querySelector('.wrapper');
+    if(!el.classList.contains('show')) return;
+    wrapper.style.right = '';
+    wrapper.style.maxHeight = '';
+    var margin = 5;
+    var icon = el.getBoundingClientRect();
+    var box = wrapper.getBoundingClientRect();
+    var pageWidth = document.documentElement.clientWidth;
+    var left = Math.max(margin, Math.min(box.left, pageWidth - margin - box.width));
+    if(left !== box.left) wrapper.style.right = (icon.right - left - box.width) + 'px';
+    wrapper.style.maxHeight = Math.max(100, window.innerHeight - box.top - margin) + 'px';
+  }
+
   var toggleMenu = function(e){
     el.classList.toggle('show');
+    fitMenu();
     e.preventDefault();
     return false;
   }
@@ -42,6 +59,7 @@ var MainMenu = function(el, options){
       }
     });
   }
+  window.addEventListener('resize', fitMenu);
   window.addEventListener("keydown", function(e){ handleKeyboard(e);}, false);
   
   this.addItem = function(text, click){

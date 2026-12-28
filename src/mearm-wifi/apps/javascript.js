@@ -6,8 +6,7 @@ var init = function(){
       loadFile('/a/js-mode.js', 'js', function(res){
         var setup = '<pre id="editor">' +
           'function wave_arm(times) {\n' +
-          '    var i;\n' +
-          '    for (i = 0; i < times; i++) {\n' +
+          '    for (let i = 0; i < times; i++) {\n' +
           '        mearm.moveRightTo(85);\n' +
           '        mearm.moveLeftTo(0);\n' +
           '        mearm.moveBaseTo(85);\n' +
@@ -45,8 +44,6 @@ var init = function(){
           '</div>';
         qs('#app').innerHTML = setup;
 
-        // Ace runs JavaScript syntax checking in a worker loaded from here (data/worker-javascript.js)
-        ace.config.set('workerPath', '/a/');
 
         var editor = new Editor('editor', 'controlBar', 'javascript');
         editor.setDevice(window.mearm);
@@ -56,7 +53,8 @@ var init = function(){
           // Shadow the global console so that program output also goes to the editor's console
           var mirobot = window.mirobot;
           var console = {
-            log: function(text){
+            log: function(){
+              var text = Array.prototype.map.call(arguments, String).join(' ');
               editor.printToConsole(text);
               window.console.log('Javascript: ' + text);
             }

@@ -1,130 +1,16 @@
-SpriteMorph.prototype.categories.push('mearm');
-SpriteMorph.prototype.blockColor.mearm = new Color(255, 0, 0);
-
-// Meamr functions
-Process.prototype.mearmOpenGrip = function () {
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.openGrip(function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-  
-Process.prototype.mearmCloseGrip = function () {
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.closeGrip(function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mearmMoveBaseTo = function (angle) {
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.moveBaseTo(angle, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mearmMoveRightTo = function (angle) {
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.moveRightTo(angle, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mearmMoveLeftTo = function (angle) {
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.moveLeftTo(angle, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mearmMoveGripTo = function (angle) {
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.moveGripTo(angle, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mearmStop = function () {
-  // interpolated
-  if(!mearm.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mearm.stop(function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
+// MeArm's blocks for Snap! robot-snap.js adds them
+addRobotToSnap({
+  category: 'mearm',
+  name: 'MeArm',
+  device: function(){ return mearm; },
+  blocks: {
+    mearmOpenGrip: {command: 'openGrip', spec: 'open grip'},
+    mearmCloseGrip: {command: 'closeGrip', spec: 'close grip'},
+    mearmMoveBaseTo: {command: 'moveBaseTo', spec: 'move base to %n degrees', defaults: [0]},
+    mearmMoveRightTo: {command: 'moveRightTo', spec: 'move right to %n degrees', defaults: [0]},
+    mearmMoveLeftTo: {command: 'moveLeftTo', spec: 'move left to %n degrees', defaults: [0]},
+    mearmMoveGripTo: {command: 'moveGripTo', spec: 'move grip to %n degrees', defaults: [0]},
+    mearmStop: {command: 'stop', spec: 'stop'}
+  },
+  palette: ['mearmOpenGrip', 'mearmCloseGrip', 'mearmMoveBaseTo', 'mearmMoveRightTo', 'mearmMoveLeftTo', 'mearmMoveGripTo', 'mearmStop']
+});

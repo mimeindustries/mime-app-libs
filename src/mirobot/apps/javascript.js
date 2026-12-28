@@ -6,9 +6,8 @@ var init = function(){
       loadFile('/a/js-mode.js', 'js', function(res){
         qs('#app').innerHTML =
           '<pre id="editor">function draw_polygon(sides) {\n' +
-          '    var i;\n' +
-          '    for (i = 0; i < sides; i++) {\n' +
-          '        var angle = 360/sides;\n' +
+          '    const angle = 360 / sides;\n' +
+          '    for (let i = 0; i < sides; i++) {\n' +
           '        mirobot.left(angle);\n' +
           '        mirobot.forward(100);\n' +
           '    }\n' +
@@ -26,6 +25,7 @@ var init = function(){
           '    <li><em>mirobot.back(100)</em> - <span data-l10n=":js-back-help">move 100mm back</span></li>' +
           '    <li><em>mirobot.left(90)</em> - <span data-l10n=":js-left-help">turn 90 degrees to the left</span></li>' +
           '    <li><em>mirobot.right(90)</em> - <span data-l10n=":js-right-help">turn 90 degrees to the right</span></li>' +
+          '    <li><em>mirobot.arc(90, 50)</em> - <span>curve to the right for 90 degrees, with a radius of 50 mm. Use -50 to curve left</span></li>' +
           '    <li><em>mirobot.penup()</em> - <span data-l10n=":js-penup-help">lift the pen up</span></li>' +
           '    <li><em>mirobot.pendown()</em> - <span data-l10n=":js-pendown-help">lower the pen to draw</span></li>' +
           '    <li><em>mirobot.beep()</em> - <span data-l10n=":js-beep-help">make it beep</span></li>' +
@@ -36,8 +36,6 @@ var init = function(){
           '<button class="clear">&#10006; <span data-l10n=":clear">Clear</span></button>' +
           '</div>';
 
-        // Ace runs JavaScript syntax checking in a worker loaded from here (data/worker-javascript.js)
-        ace.config.set('workerPath', '/a/');
 
         var editor = new Editor('editor', 'controlBar', 'javascript');
         editor.setDevice(window.mirobot);
@@ -47,7 +45,8 @@ var init = function(){
           // Shadow the global console so that program output also goes to the editor's console
           var mirobot = window.mirobot;
           var console = {
-            log: function(text){
+            log: function(){
+              var text = Array.prototype.map.call(arguments, String).join(' ');
               editor.printToConsole(text);
               window.console.log('Javascript: ' + text);
             }

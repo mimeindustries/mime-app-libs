@@ -5,9 +5,14 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
   <title>MeArm UI</title>
   <meta name="viewport" content="target-densitydpi=device-dpi,width=device-width,initial-scale=1,user-scalable=no">
-  <link type="text/css" rel="stylesheet" href="base.css">
+  <style>.loading #header, .loading #app{display:none} #loading{font:18px sans-serif;text-align:center;padding-top:30vh} #loading button{font-size:18px;padding:6px 14px}</style>
+  <script>
+window.robotName = 'MeArm';
+/* include general/page-loader.js */
+  </script>
 </head>
-<body>
+<body class="loading">
+  <div id="loading">Loading</div>
   <div id="header">
     <div id="menu"></div>
     <h1 class="title"><svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" height="40px" viewBox="0 0 307.167 71.3" enable-background="new 0 0 307.167 71.3"><path fill="#082D68" d="M35.65,71.3C15.993,71.3,0,55.306,0,35.648C0,15.99,15.993,0,35.65,0c19.657,0,35.649,15.99,35.649,35.648
@@ -36,9 +41,11 @@
 	c-2.064,0-3.307-1.623-3.307-3.197v-33.53H258.931z"/></svg></h1>
   </div>
   <div id="app"></div>
-  <script type="text/javascript" src="base.js"></script>
   <script type="text/javascript">
-window.addEventListener('load', function(){
+// page-loader.js calls this once everything has loaded
+window.startPage = function(){
+  remove(document.getElementById('loading'));
+  trackHeaderHeight();
   var mearm = window.mearm = new MeArm();
 
   // Initialise the fullscreen menu
@@ -59,15 +66,19 @@ window.addEventListener('load', function(){
   var wifiSettings = new ConfigMenu('#menu', mearm, {deviceChoosesUpdate: true});
 
   // Initialise the apps menu
-  var xobj = new XMLHttpRequest();
-  xobj.overrideMimeType("application/json");
-  xobj.open('GET', '/a/apps.json', true);
-  xobj.onreadystatechange = function () {
-    if (xobj.readyState == 4 && xobj.status == "200") {
-      new AppsMenu('#menu', JSON.parse(xobj.responseText));
-    }
-  };
-  xobj.send(null);
+  (function loadApps(tries){
+    var xobj = new XMLHttpRequest();
+    xobj.overrideMimeType("application/json");
+    xobj.open('GET', versioned('/a/apps.json'), true);
+    xobj.onload = function(){
+      if(xobj.status == 200) new AppsMenu('#menu', JSON.parse(xobj.responseText));
+    };
+    // The robot could be busy
+    xobj.onerror = function(){
+      if(tries < 3) window.setTimeout(function(){ loadApps(tries + 1); }, 500 * (tries + 1));
+    };
+    xobj.send(null);
+  })(0);
 
   // Initialise the app
   if(window.location.search !== ''){
@@ -93,7 +104,7 @@ window.addEventListener('load', function(){
   }
 
   mearm.connect('ws://' + (window.hashConfig['m'] || window.location.hostname) + ':8899/websocket');
-});
+};
   </script>
 </body>
 </html>

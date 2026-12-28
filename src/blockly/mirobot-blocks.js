@@ -21,7 +21,8 @@ var tokenise = function(str){
   return output
 }
 
-Blockly.Mirobot = Blockly.JavaScript;
+// The programs are run by MirobotRunner, which needs to know which block each command came from
+Blockly.JavaScript.addReservedWords('self');
 
 Blockly.Blocks['mirobot_move'] = {
   init: function() {
@@ -41,22 +42,15 @@ Blockly.Blocks['mirobot_move'] = {
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
-    this.setColour(0);
+    this.setStyle('robot_blocks');
     this.setTooltip('');
-    this.setHelpUrl('http://www.example.com/');
   }
 };
 
-Blockly.JavaScript['mirobot_move'] = function(block) {
+Blockly.JavaScript.forBlock['mirobot_move'] = function(block) {
   // Generate JavaScript for moving forward or backwards.
   var distance = Blockly.JavaScript.valueToCode(block, 'DISTANCE', Blockly.JavaScript.ORDER_NONE) || '0';
-  return 'mirobot.' + block.getFieldValue('DIRECTION') + '(' + distance + ');\n';
-};
-
-Blockly.Mirobot['mirobot_move'] = function(block) {
-  // Generate JavaScript for moving forward or backwards.
-  var distance = Blockly.JavaScript.valueToCode(block, 'DISTANCE', Blockly.JavaScript.ORDER_NONE) || '0';
-  return 'self.' + block.getFieldValue('DIRECTION') + '(' + distance + ', "' + block.id + '");\n';
+  return 'self.' + block.getFieldValue('DIRECTION') + '(' + distance + ', ' + JSON.stringify(block.id) + ');\n';
 };
 
 Blockly.Blocks['mirobot_turn'] = {
@@ -80,21 +74,15 @@ Blockly.Blocks['mirobot_turn'] = {
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
-    this.setColour(0);
+    this.setStyle('robot_blocks');
     this.setTooltip('');
   }
 };
 
-Blockly.JavaScript['mirobot_turn'] = function(block) {
+Blockly.JavaScript.forBlock['mirobot_turn'] = function(block) {
   // Generate JavaScript for turning left or right.
   var angle = Blockly.JavaScript.valueToCode(block, 'ANGLE', Blockly.JavaScript.ORDER_NONE) || '0';
-  return 'mirobot.' + block.getFieldValue('DIRECTION') + '(' + angle + ');\n';
-};
-
-Blockly.Mirobot['mirobot_turn'] = function(block) {
-  // Generate JavaScript for turning left or right.
-  var angle = Blockly.JavaScript.valueToCode(block, 'ANGLE', Blockly.JavaScript.ORDER_NONE) || '0';
-  return 'self.' + block.getFieldValue('DIRECTION') + '(' + angle + ', "' + block.id + '");\n';
+  return 'self.' + block.getFieldValue('DIRECTION') + '(' + angle + ', ' + JSON.stringify(block.id) + ');\n';
 };
 
 Blockly.Blocks['mirobot_penup'] = {
@@ -103,19 +91,14 @@ Blockly.Blocks['mirobot_penup'] = {
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
-    this.setColour(0);
+    this.setStyle('robot_blocks');
     this.setTooltip('');
   }
 };
 
-Blockly.JavaScript['mirobot_penup'] = function(block) {
+Blockly.JavaScript.forBlock['mirobot_penup'] = function(block) {
   // Generate JavaScript for pen up/down.
-  return 'mirobot.penup();\n';
-};
-
-Blockly.Mirobot['mirobot_penup'] = function(block) {
-  // Generate JavaScript for pen up/down.
-  return 'self.penup("' + block.id + '");\n';
+  return 'self.penup(' + JSON.stringify(block.id) + ');\n';
 };
 
 Blockly.Blocks['mirobot_pendown'] = {
@@ -124,19 +107,14 @@ Blockly.Blocks['mirobot_pendown'] = {
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
-    this.setColour(0);
+    this.setStyle('robot_blocks');
     this.setTooltip('');
   }
 };
 
-Blockly.JavaScript['mirobot_pendown'] = function(block) {
+Blockly.JavaScript.forBlock['mirobot_pendown'] = function(block) {
   // Generate JavaScript for pen up/down.
-  return 'mirobot.pendown();\n';
-};
-
-Blockly.Mirobot['mirobot_pendown'] = function(block) {
-  // Generate JavaScript for pen up/down.
-  return 'self.pendown("' + block.id + '");\n';
+  return 'self.pendown(' + JSON.stringify(block.id) + ');\n';
 };
 
 
@@ -154,19 +132,13 @@ Blockly.Blocks['mirobot_beep'] = {
     this.setInputsInline(true);
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
-    this.setColour(0);
+    this.setStyle('robot_blocks');
     this.setTooltip('');
   }
 };
 
-Blockly.JavaScript['mirobot_beep'] = function(block) {
-  // Generate JavaScript for beep.
-  var value = Blockly.JavaScript.valueToCode(block, 'DURATION', Blockly.JavaScript.ORDER_NONE) || '0';
-  return 'self.beep(' + (value*1000) + ');\n';
-};
-
-Blockly.Mirobot['mirobot_beep'] = function(block) {
-  // Generate JavaScript for beep.
-  var value = Blockly.JavaScript.valueToCode(block, 'DURATION', Blockly.JavaScript.ORDER_NONE) || '0';
-  return 'self.beep(' + (value*1000) + ', "' + block.id + '");\n';
+Blockly.JavaScript.forBlock['mirobot_beep'] = function(block) {
+  // Generate JavaScript for beep. The block is in seconds and the robot uses milliseconds
+  var value = Blockly.JavaScript.valueToCode(block, 'DURATION', Blockly.JavaScript.ORDER_MULTIPLICATION) || '0';
+  return 'self.beep(' + value + ' * 1000, ' + JSON.stringify(block.id) + ');\n';
 };

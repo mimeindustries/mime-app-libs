@@ -21,7 +21,8 @@ var tokenise = function(str){
   return output
 }
 
-Blockly.Mearm = Blockly.JavaScript;
+// The programs are run by MearmRunner, which needs to know which block each command came from
+Blockly.JavaScript.addReservedWords('self');
 
 ['Base', 'Right', 'Left', 'Grip'].map(function(servo){
   Blockly.Blocks['mearm_move' + servo + 'To'] = {
@@ -38,21 +39,15 @@ Blockly.Mearm = Blockly.JavaScript;
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(0);
+      this.setStyle('robot_blocks');
       this.setTooltip('');
     }
   };
 
-  Blockly.JavaScript['mearm_move' + servo + 'To'] = function(block) {
+  Blockly.JavaScript.forBlock['mearm_move' + servo + 'To'] = function(block) {
     // Generate JavaScript for moving
     var angle = Blockly.JavaScript.valueToCode(block, 'ANGLE', Blockly.JavaScript.ORDER_NONE) || '0';
-    return 'mearm.move' + servo + 'To(' + angle + ');\n';
-  };
-
-  Blockly.Mearm['mearm_move' + servo + 'To'] = function(block) {
-    // Generate JavaScript for moving
-    var angle = Blockly.JavaScript.valueToCode(block, 'ANGLE', Blockly.JavaScript.ORDER_NONE) || '0';
-    return 'this.move' + servo + 'To(' + angle + ', "' + block.id + '");\n';
+    return 'self.move' + servo + 'To(' + angle + ', ' + JSON.stringify(block.id) + ');\n';
   };
 });
 
@@ -64,18 +59,13 @@ Blockly.Mearm = Blockly.JavaScript;
       this.setInputsInline(true);
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
-      this.setColour(0);
+      this.setStyle('robot_blocks');
       this.setTooltip('');
     }
   };
 
-  Blockly.JavaScript['mearm_' + dir + 'Grip'] = function(block) {
-    // Generate JavaScript for pen up/down.
-    return 'mearm.' + dir + 'Grip();\n';
-  };
-
-  Blockly.Mearm['mearm_' + dir + 'Grip'] = function(block) {
-    // Generate JavaScript for pen up/down.
-    return 'this.' + dir + 'Grip("' + block.id + '");\n';
+  Blockly.JavaScript.forBlock['mearm_' + dir + 'Grip'] = function(block) {
+    // Generate JavaScript for opening or closing the grip.
+    return 'self.' + dir + 'Grip(' + JSON.stringify(block.id) + ');\n';
   };
 });

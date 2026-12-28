@@ -1,11 +1,10 @@
 // MeArm-WiFi start-up code for the Python app (/a/python.js).
-// Runs on top of Skulpt (src/python/skulpt), whose stdlib includes the `mearm` module.
+// The Python comes from Skulpt and is run by src/python/runner.js. The `mearm` module is src/python/mearm.py.
 // index.html calls init() once this file has loaded.
 var init = function(){
   loadFile('/a/editor.css', 'css', function(res){
     loadFile('/a/editor.js', 'js', function(res){
       loadFile('/a/py-mode.js', 'js', function(res){
-        // The help text is the same as the JavaScript app's, as it is in the shipped firmware
         qs('#app').innerHTML = '<pre id="editor">' +
           'from mearm import Mearm\n' +
           '\n' +
@@ -31,16 +30,17 @@ var init = function(){
           '</pre>' +
           '<button id="helpButton" data-l10n=":show-help">Show help</button>' +
           '<div id="help">' +
-          '  <h2 data-l10n=":js-help-title">Controlling MeArm with Javascript</h2>' +
+          '  <h2>Controlling MeArm with Python</h2>' +
           '  <p data-l10n=":js-help-intro">Use these simple commands to get started controlling MeArm:</p>' +
           '  <ul>' +
-          '    <li><em>mearm.openGrip()</em> - <span data-l10n=":js-openGrip-help">open the grip</span></li>' +
-          '    <li><em>mearm.closeGrip()</em> - <span data-l10n=":js-closeGrip-help">close the grip</span></li>' +
-          '    <li><em>mearm.moveBaseTo(angle)</em> - <span data-l10n=":js-moveBaseTo-help">turn the base to the angle</span></li>' +
-          '    <li><em>mearm.moveRightTo(angle)</em> - <span data-l10n=":js-moveRightTo-help">turn the right part to the angle</span></li>' +
-          '    <li><em>mearm.moveLeftTo(angle)</em> - <span data-l10n=":js-moveLeftTo-help">turn the left part to the angle</span></li>' +
-          '    <li><em>mearm.moveGripTo(angle)</em> - <span data-l10n=":js-moveGripTo-help">turn the grip to the angle</span></li>' +
+          '    <li><em>m.openGrip()</em> - <span data-l10n=":js-openGrip-help">open the grip</span></li>' +
+          '    <li><em>m.closeGrip()</em> - <span data-l10n=":js-closeGrip-help">close the grip</span></li>' +
+          '    <li><em>m.moveBaseTo(angle)</em> - <span data-l10n=":js-moveBaseTo-help">turn the base to the angle</span></li>' +
+          '    <li><em>m.moveRightTo(angle)</em> - <span data-l10n=":js-moveRightTo-help">turn the right part to the angle</span></li>' +
+          '    <li><em>m.moveLeftTo(angle)</em> - <span data-l10n=":js-moveLeftTo-help">turn the left part to the angle</span></li>' +
+          '    <li><em>m.moveGripTo(angle)</em> - <span data-l10n=":js-moveGripTo-help">turn the grip to the angle</span></li>' +
           '  </ul>' +
+          '  <p class="version">This is based on Python 3.7, using Skulpt 1.2.0. Some modules are not included.</p>' +
           '</div>' +
           '<div id="controlBar">' +
           '<button class="run">&#9654; <span data-l10n=":run">Run</span></button>' +
@@ -57,7 +57,7 @@ var init = function(){
           el.id = 'inputModal';
           if(promptText){
             var p = document.createElement('p');
-            p.innerHTML = promptText;
+            p.textContent = promptText;
             el.appendChild(p);
           }
           var input = document.createElement('input');
@@ -88,45 +88,14 @@ var init = function(){
 
         editor.setDevice(window.mearm);
 
-        // Lets the Stop button abort a running program
-        var interruptHandler = function(susp){
-          if(Sk.hardInterrupt === true){
-            throw new Sk.builtin.BaseException('aborted execution');
-          }
-          return null;
-        };
-
-        editor.onRun(function(prog){
-          var outf = function(text){
-            if(/^\s+$/g.test(text)) return;
-            editor.printToConsole(text);
-            console.log('Python: ' + text);
-          };
-          Sk.configure({
-            output: outf,
-            read: function(x){
-              if(Sk.builtinFiles === undefined || Sk.builtinFiles.files[x] === undefined){
-                throw "File not found: '" + x + "'";
-              }
-              return Sk.builtinFiles.files[x];
-            }
-          });
-          // The Python mearm module talks to the arm through this global
-          window.__mearm__ = window.mearm;
-          Sk.hardInterrupt = false;
-          Sk.misceval.asyncToPromise(function(){
-            return Sk.importMainWithBody('<stdin>', false, prog, true);
-          }, { '*': interruptHandler }).then(function(){
-            editor.completeHandler();
-          }).catch(function(e){
-            editor.completeHandler();
-            outf(e.toString());
-          });
+        // The Python module talks to the robot through this global
+        window.__mearm__ = window.mearm;
+        var runner = new PythonRunner({
+          write: function(text){ editor.writeToConsole(text); },
+          done: function(){ editor.completeHandler(); }
         });
-
-        editor.onStop(function(){
-          Sk.hardInterrupt = true;
-        });
+        editor.onRun(function(prog){ runner.run(prog); });
+        editor.onStop(function(){ runner.stop(); });
 
         if(hasLocalStorage()){
           new SaveMenu('#menu', {
@@ -134,7 +103,7 @@ var init = function(){
             loadHandler: function(prog){ return editor.loadProgram(prog); },
             clearHandler: function(){ return editor.clearProgram(); },
             namespace: 'python',
-            fileType: 'js'
+            fileType: 'py'
           });
         }
       });
