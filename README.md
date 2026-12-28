@@ -42,11 +42,16 @@ filesystem rounds each file up to whole blocks. So before uploading it choose a 
 | ESP8266 | 2MB, e.g. `4MB (FS:2MB OTA:~1019KB)`. It doesn't fit in the 1MB one |
 | ESP32 | at least 1.4MB |
 | Pico 2 W | 2MB |
-| Pico W | 1MB, with a MeArm built with `--small` |
+| Pico W | none, with a MeArm built with `--embed`. Or 1MB, if it's built with `--small` |
 
 `--small` leaves out the checking of JavaScript while it's being typed, and Blockly's sounds:
 
     npm run build:mearm-wifi -- --small
+
+`--embed` puts the apps in `web.h` as well, so there's no `data/` folder to upload and the board doesn't need a
+filesystem. The sketch is then about 1.6MB, which fits on a Pico W or Pico 2 W but not on an ESP8266:
+
+    npm run build:mearm-wifi -- --embed --out ../MeArm-Wifi/examples/MeArm-Pico-W/src
 
 The page adds a version to the addresses of the other files, made from their contents. That makes browsers get
 everything again after an update, instead of using old copies.

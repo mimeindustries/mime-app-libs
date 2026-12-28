@@ -14,10 +14,13 @@
 // Usage:
 //   npm run build:mearm-wifi
 //   npm run build:mirobot
-//   node tools/build-ui.js <target> [--out <sketch folder>] [--small]
+//   node tools/build-ui.js <target> [--out <sketch folder>] [--small | --embed]
 //
 // The filesystem needs to be about 1.5MB. --small makes it fit in 1MB on a Pico W, by leaving out the checking of
 // JavaScript programs while they're being typed, and Blockly's sounds.
+//
+// --embed puts everything in web.h, so there's no data/ folder and the board doesn't need a filesystem. That's for
+// boards with space for a 1.6MB sketch: a Pico W, or a Pico 2 W. It doesn't fit on an ESP8266.
 
 'use strict';
 
@@ -197,10 +200,11 @@ const args = process.argv.slice(2);
 const targetName = args[0];
 const target = TARGETS[targetName];
 if (!target) {
-  console.error('Usage: node tools/build-ui.js <' + Object.keys(TARGETS).join('|') + '> [--out <folder>] [--small]');
+  console.error('Usage: node tools/build-ui.js <' + Object.keys(TARGETS).join('|') + '> [--out <folder>] [--small] [--embed]');
   process.exit(1);
 }
 const small = args.includes('--small');
+const embed = args.includes('--embed');
 const outIndex = args.indexOf('--out');
 const customOut = outIndex !== -1;
 if (customOut && !args[outIndex + 1]) {
@@ -306,6 +310,17 @@ function buildInfo(builtAt) {
     '//   Source: ' + sourceVersion() + '\n\n';
 }
 
+// The type of a file in data/, for when it's served from web.h instead
+const MIME_TYPES = {
+  '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.mp3': 'audio/mpeg', '.cur': 'image/x-icon'
+};
+function embedded(f) {
+  const mime = MIME_TYPES[path.extname(f.name.replace(/\.gz$/, ''))];
+  if (!mime) throw new Error('No type for ' + f.name);
+  return { name: '/a/' + f.name, mime, content: f.content };
+}
+
 // Same layout as the web.h shipped with the firmware, which includes it and serves the files from webFiles[].
 function webHeader(files, builtAt) {
   const varName = (name) => name.replace(/^\//, '').replace(/[^A-Za-z0-9_]/g, '_');
@@ -313,7 +328,7 @@ function webHeader(files, builtAt) {
 // Pico 2 W). It used to be wrapped in #ifdef ESP8266, which left every other board without its built-in pages.
   let out = '#include <lib/webFiles.h>\n\n';
   for (const f of files) {
-    const bytes = Array.from(f.content, (b) => '0x' + b.toString(16)).join(',');
+    const bytes = Array.from(f.content, (b) => embed ? b : '0x' + b.toString(16)).join(',');
     out += 'const uint8_t ' + varName(f.name) + '[] PROGMEM = { ' + bytes + ' };\n';
   }
   out += 't_webfiles webFiles[] = {\n';
@@ -327,7 +342,7 @@ const kb = (n) => (n / 1024).toFixed(1).padStart(8) + ' KB';
 
 async function main() {
   if (!customOut) fs.rmSync(OUT, { recursive: true, force: true });
-  fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
+  fs.mkdirSync(OUT, { recursive: true });
 
   console.log('Building ' + targetName + '\n');
   const firmware = [];
@@ -349,14 +364,14 @@ async function main() {
     console.log(kb(files.reduce((n, f) => n + f.content.length, 0)) + '  total\n');
   };
   const builtAt = new Date();
-  fs.writeFileSync(path.join(OUT, 'web.h'), webHeader(firmware, builtAt));
+  fs.writeFileSync(path.join(OUT, 'web.h'), webHeader(embed ? [...firmware, ...data.map(embedded)] : firmware, builtAt));
   list('Firmware files (web.h):', firmware);
-  for (const f of data) {
+  if (!embed) for (const f of data) {
     const dest = path.join(OUT, 'data', f.name);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, f.content);
   }
-  list('Filesystem files (data/):', data);
+  list(embed ? 'Apps (also in web.h):' : 'Filesystem files (data/):', data);
 
   console.log('Written to ' + path.relative(process.cwd(), OUT) + '/');
   console.log('web.h built ' + builtAt.toISOString().replace(/\.\d+Z$/, 'Z') + ' from ' + sourceVersion());

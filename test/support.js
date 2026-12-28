@@ -24,6 +24,7 @@ const readFiles = dist => {
   for(const [, name, bytes] of header.matchAll(/const uint8_t (\w+)\[\] PROGMEM = \{ ([^}]*) \};/g)) contents[name] = Buffer.from(bytes.split(',').map(Number));
   for(const [, file, name] of header.matchAll(/\.filename = "([^"]+)".*?&(\w+)\[0\]/g)) files.set(file, contents[name]);
   const data = path.join(dist, 'data');
+  if(!fs.existsSync(data)) return files; // built with --embed
   for(const f of fs.readdirSync(data, {withFileTypes: true, recursive: true})){
     if(f.isFile()) files.set('/a/' + path.relative(data, path.join(f.parentPath, f.name)), fs.readFileSync(path.join(f.parentPath, f.name)));
   }
@@ -132,4 +133,4 @@ const showing = async (page, buttons) => await page.isVisible(buttons + ' .pause
 const spaceNeeded = (dist, block) => fs.readdirSync(path.join(dist, 'data'), {withFileTypes: true, recursive: true})
   .reduce((sum, f) => sum + block * (f.isDirectory() ? 2 : Math.max(1, Math.ceil(fs.statSync(path.join(f.parentPath, f.name)).size / block))), 2 * block);
 
-module.exports = {test, assert, fs, path, wait, until, menu, openSaved, answer, title, showing, spaceNeeded, drawings, Robot, serve};
+module.exports = {readFiles, test, assert, fs, path, wait, until, menu, openSaved, answer, title, showing, spaceNeeded, drawings, Robot, serve};
