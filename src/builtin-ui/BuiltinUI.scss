@@ -56,6 +56,98 @@ $header: var(--header-height, 3.75rem);
     flex:1 1 auto;
     min-width:0;
     max-width:40rem;
+    position:relative;
+  }
+
+  // Turns the preview on and off
+  .previewSwitch{
+    display:none;
+    position:absolute;
+    top:0.25em;
+    right:0.6em;
+    align-items:center;
+    gap:0.5em;
+    color:#FFF;
+
+    label{
+      cursor:pointer;
+    }
+    // Hidden so that it can still be reached with the keyboard
+    .onoffswitch-checkbox{
+      display:block;
+      position:absolute;
+      min-height:0;
+      opacity:0;
+      margin:0;
+    }
+    .onoffswitch-label, .onoffswitch-label:before{
+      box-sizing:content-box;
+    }
+    .onoffswitch-checkbox:focus-visible + .onoffswitch-label{
+      outline:2px solid #FFF;
+    }
+  }
+  // Shows what the program is going to draw. Only where there's enough space for it, see below
+  .preview{
+    display:none;
+    flex:1 1 0;
+    min-width:0;
+
+    .heading{
+      flex:none;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      background:#888;
+      padding-right:0.3em;
+    }
+    .heading h2{
+      flex:none;
+    }
+    .heading .paperControl{
+      min-width:0;
+
+      select, button{
+        height:1.45rem;
+        min-height:0;
+        margin:0;
+        font-size:0.85rem;
+      }
+    }
+    .paper{
+      flex:1;
+      min-height:0;
+      position:relative;
+    }
+    svg{
+      position:absolute;
+      width:100%;
+      height:100%;
+      background:#F7F7F7;
+      fill:none;
+      transition:opacity 0.15s;
+    }
+    // Keep the lines the same thickness however big the drawing is
+    path, polyline{
+      vector-effect:non-scaling-stroke;
+      stroke-linejoin:round;
+      stroke-linecap:round;
+    }
+    .sheet{ fill:#FFF; stroke:#D5D5D5; stroke-width:1px; vector-effect:non-scaling-stroke }
+    .grid{ stroke:#E2E2E2; stroke-width:1px }
+    .pen-down{ stroke:#333; stroke-width:2.5px }
+    .pen-up{ stroke:#AAA; stroke-width:1.5px; stroke-dasharray:1 5 }
+    .start{ fill:#888 }
+    .robot{ stroke:#E33; stroke-width:2px; fill:#FFF }
+    .robot.down{ fill:#F66 }
+    .label{
+      position:absolute;
+      left:8px;
+      bottom:8px;
+      font-size:0.8em;
+      color:#777;
+    }
+    &.waiting svg{ opacity:0.35 }
   }
 
   // The two panes scroll on their own; overscroll-behavior stops a scroll at the end of a pane
@@ -88,6 +180,11 @@ $header: var(--header-height, 3.75rem);
     border-color:#C62828;
     outline:2px solid #C62828;
     background:#FDECEC;
+  }
+  // Something in the program that isn't a number
+  input.invalid{
+    outline:2px solid #C00;
+    background:#FDD;
   }
   input.clamped{
     background:#FFF4C2;
@@ -240,6 +337,19 @@ $header: var(--header-height, 3.75rem);
 // The page sets #app's top margin by id, so this needs the id too to win
 #app.editor{
   margin-top:$header;
+}
+
+@media (min-width:1000px){
+  .editor .preview, .editor .previewSwitch{
+    display:flex;
+  }
+  // The same width as the preview
+  .editor:not(.noPreview):has(.preview) .right{
+    flex-basis:0;
+  }
+  .editor.noPreview .preview{
+    display:none;
+  }
 }
 
 // Phones and narrow windows: stack the panes and let the toolbox blocks sit side by side

@@ -1,10 +1,11 @@
-function MearmRunner(mearm){
+function MearmRunner(mearm, workspace){
   var self = this;
   this.mearm = mearm;
   this.stack = [];
   
   this.run = function(prog){
-    console.log(prog);
+    var self = this;
+    this.stack = [];
     try {
       eval(prog);
     } catch (e) {
@@ -25,14 +26,13 @@ function MearmRunner(mearm){
   
   var runCmd = function(fn, el){
     return function(){
-      Blockly.mainWorkspace.traceOn(true)
       self.highlight(el);
       fn();
     }
   }
   
   this.highlight = function(id){
-    Blockly.mainWorkspace.highlightBlock(id);
+    workspace.highlightBlock(id || null);
   }
   
   this.runNext = function(){
@@ -40,9 +40,10 @@ function MearmRunner(mearm){
       var next = this.stack.shift();
       next();
     }else{
-      Blockly.mainWorkspace.highlightBlock();
+      this.highlight();
     }
   }
+  
   this.openGrip = function(el){
     this.stack.push(runCmd(function(){ self.mearm.openGrip(done()) }, el));
   }
@@ -64,13 +65,12 @@ function MearmRunner(mearm){
 }
 
 
-// options (optional): extra Blockly.inject options, e.g. {media: '/a/bm/'} to load Blockly's images and sounds
-// from that path instead of blockly-demo.appspot.com
+// options (optional): extra Blockly.inject options, e.g. {media: '/images/'} for where Blockly's images and sounds are
 function MearmBlockly(editorId, controlsId, lang, options){
   this.editorId = editorId;
-  this.options = options || {};
   this.el = document.getElementById(editorId);
   this.lang = lang;
+  this.options = options || {};
   this.initControls(controlsId);
   this.init(editorId);
   this.el.classList.remove('hidden');
@@ -81,13 +81,39 @@ MearmBlockly.prototype = {
   init: function(id){
     var self = this;
 
-    var injectOptions = {toolbox: document.getElementById('toolbox')};
+    var injectOptions = {
+      toolbox: document.getElementById('toolbox'),
+      media: '/a/bm/',
+      sounds: !window.smallBuild,
+      // Rounded blocks, like the ones in Scratch
+      renderer: 'zelos',
+      theme: this.theme(),
+      trashcan: true,
+      zoom: {controls: true, wheel: false, pinch: true, startScale: 0.75, minScale: 0.4, maxScale: 2},
+      move: {scrollbars: true, drag: true, wheel: true}
+    };
     for(var key in this.options){
       if(this.options.hasOwnProperty(key)) injectOptions[key] = this.options[key];
     }
-  	this.workspace = Blockly.inject(this.editorId, injectOptions);
+    this.workspace = Blockly.inject(this.editorId, injectOptions);
 
     window.addEventListener('resize', function(){ self.resize(); });
+  },
+  theme: function(){
+    var blocks = {}, categories = {};
+    var colours = {
+      robot: '#e8453c', logic: '#3f8ee0', loop: '#e39a0b', math: '#3fa34d', list: '#7a5cc9', variable: '#e0701f', procedure: '#d6457f'
+    };
+    for(var name in colours){
+      blocks[name + '_blocks'] = {colourPrimary: colours[name]};
+      categories[name + '_category'] = {colour: colours[name]};
+    }
+    return Blockly.Theme.defineTheme('robot', {
+      name: 'robot',
+      base: Blockly.Themes.Zelos,
+      blockStyles: blocks,
+      categoryStyles: categories
+    });
   },
   initControls: function(id){ 
     var self = this;
@@ -102,6 +128,7 @@ MearmBlockly.prototype = {
     // Find the top of the buttons
     var height = window.innerHeight - document.getElementById(this.editorId).offsetTop - this.controls.getBoundingClientRect().height - 10;
     document.getElementById(this.editorId).style.height = height + "px";
+    Blockly.svgResize(this.workspace);
   },
   helpHandler: function(){
     if(this.help.style.display !== 'block'){
@@ -118,30 +145,42 @@ MearmBlockly.prototype = {
   },
   clickRun: function(){
     if(!this.mearm.ready()) return;
+    var resuming = this.paused && this.mearm.msg_stack.length > 0;
+    if(this.paused) this.mearm.resume();
+    this.paused = false;
     this.setRunButtonState('pause');
+    if(resuming) return;
     
-    var code = Blockly.Mearm.workspaceToCode();
+    var code = Blockly.JavaScript.workspaceToCode(this.workspace);
     this.runner.run(code);
+    // There might not have been anything to send
+    if(this.mearm.msg_stack.length === 0) this.setRunButtonState('run');
   },
   clickPause: function(){
     if(!this.mearm.ready()) return;
+    this.paused = true;
+    this.mearm.pause();
     this.setRunButtonState('run');
   },
   clickStop: function(){
     if(!this.mearm.ready()) return;
     this.mearm.stop();
+    this.paused = false;
+    if(this.runner) this.runner.stack = [];
     this.setRunButtonState('run');
   },
   clickClear: function(){
     this.clearProgram();
   },
   completeHandler: function(msg){
+    if(this.paused) this.mearm.resume();
+    this.paused = false;
     this.setRunButtonState('run');
   },
   setMearm: function(mearm){
     var self = this;
     this.mearm = mearm;
-    this.runner = new MearmRunner(mearm)
+    this.runner = new MearmRunner(mearm, this.workspace);
     this.mearm.addEventListener('programComplete', function(msg){ self.completeHandler(msg); });
     this.mearm.addEventListener('readyStateChange', function(){ self.updateMearmState() });
     this.updateMearmState();
@@ -153,15 +192,27 @@ MearmBlockly.prototype = {
     }else{
       this.controls.classList.remove('ready');
       this.controls.classList.add('notReady');
+      // We've lost the robot, so whatever it was doing has gone
+      this.setRunButtonState('run');
     }
   },
   saveProgram: function(){
-    return Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(Blockly.getMainWorkspace()));
+    return Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(this.workspace));
   },
   loadProgram: function(prog){
-    return Blockly.Xml.domToWorkspace(Blockly.getMainWorkspace(), Blockly.Xml.textToDom(prog))
+    var xml = Blockly.utils.xml.textToDom(prog);
+    // The blocks were smaller in the older version of Blockly, so move them apart in programs which it saved
+    if(xml.namespaceURI !== Blockly.utils.xml.NAME_SPACE){
+      for(var i = 0; i < xml.children.length; i++){
+        ['x', 'y'].forEach(function(name){
+          var value = parseFloat(xml.children[i].getAttribute(name));
+          if(value) xml.children[i].setAttribute(name, Math.round(value * 1.4));
+        });
+      }
+    }
+    return Blockly.Xml.domToWorkspace(xml, this.workspace);
   },
   clearProgram: function(){
-    return Blockly.getMainWorkspace().clear()
+    return this.workspace.clear();
   }
 }

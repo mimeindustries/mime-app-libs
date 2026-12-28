@@ -25,13 +25,15 @@ Line = function(x1, y1, x2, y2, steps, draw){
     this.end = {x:x, y:y}
   }
 
+  // The offset is where the middle is, and its scale is how many pixels there are for each mm
   this.draw = function(context, offset){
+    var scale = offset.scale || 1;
     if(this.shouldDraw){
       context.strokeStyle = '#000000';
       context.beginPath();
       context.lineWidth = 1;
-      context.moveTo(this.start.x + offset.x, this.start.y + offset.y);
-      context.lineTo(this.currentEndpoint().x + offset.x, this.currentEndpoint().y + offset.y);
+      context.moveTo(this.start.x * scale + offset.x, this.start.y * scale + offset.y);
+      context.lineTo(this.currentEndpoint().x * scale + offset.x, this.currentEndpoint().y * scale + offset.y);
       context.stroke();
       context.closePath();
     }
@@ -60,6 +62,7 @@ MirobotSimMenu = function(el, mirobot){
   this.mirobot = mirobot;
   this.hide = false;
   this.el.classList.remove('hidden');
+  this.el.title = l(':simulate', "Simulate");
   this.el.innerHTML = "<span>" + l(':simulate', "Simulate") + '</span> <div class="onoffswitch">\
     <input type="checkbox" name="onoffswitch" class="onoffswitch-checkbox" id="myonoffswitch">\
     <label class="onoffswitch-label" for="myonoffswitch"></label>\
@@ -119,6 +122,10 @@ MirobotSimMenu = function(el, mirobot){
   reset.innerHTML = l(":reset-sim", "Reset");
   this.sim.appendChild(reset);
   reset.addEventListener('click', function(e){ self.turtle.reset(e) });
+
+  // The size of the paper
+  settings.insertBefore(Paper.control(), settings.firstChild);
+  Paper.onChange(function(){ if(self.turtle.initted) self.turtle.draw(); });
 
   this.sim.appendChild(settings);
 
@@ -231,7 +238,7 @@ MirobotSimMenu = function(el, mirobot){
   this.resizer.addEventListener('touchstart', startDrag, false);
   
   this.supports = function(msg){
-    var supported = ['stop', 'pause', 'resume', 'left', 'right', 'forward', 'back', 'penup', 'pendown', 'beep'];
+    var supported = ['stop', 'pause', 'resume', 'left', 'right', 'forward', 'back', 'penup', 'pendown', 'beep', 'arc'];
     return supported.indexOf(msg.cmd) >= 0;
   }
 
@@ -265,23 +272,26 @@ MirobotSimMenu = function(el, mirobot){
       }
       cb({status: 'accepted', id: msg.id});
       if(msg.cmd === 'left'){
-        var angle = -Number(msg.arg);
+        var angle = -(Number(msg.arg) || 0);
         this.turtle.rotate(angle, completeCb(cb, msg.id))
       }else if(msg.cmd === 'right'){
-        var angle = Number(msg.arg);
+        var angle = (Number(msg.arg) || 0);
         this.turtle.rotate(angle, completeCb(cb, msg.id))
       }else if(msg.cmd === 'forward'){
-        var distance = Number(msg.arg);
+        var distance = (Number(msg.arg) || 0);
         this.turtle.move(distance, completeCb(cb, msg.id))
       }else if(msg.cmd === 'back'){
-        var distance = -Number(msg.arg);
+        var distance = -(Number(msg.arg) || 0);
         this.turtle.move(distance, completeCb(cb, msg.id))
+      }else if(msg.cmd === 'arc'){
+        var args = msg.arg || [];
+        this.turtle.arc(Number(args[0]) || 0, Number(args[1]) || 0, completeCb(cb, msg.id))
       }else if(msg.cmd === 'penup'){
         this.turtle.penup(completeCb(cb, msg.id))
       }else if(msg.cmd === 'pendown'){
         this.turtle.pendown(completeCb(cb, msg.id))
       }else if(msg.cmd === 'beep'){
-        this.turtle.beep(Number(msg.arg), completeCb(cb, msg.id))
+        this.turtle.beep(msg.arg === undefined ? 500 : Number(msg.arg), completeCb(cb, msg.id))
       }else{
         return cb({status: "error", id: msg.id});
       }
@@ -321,25 +331,37 @@ var Turtle = function(el){
     this.speed = speed;
   }
 
-  this.remapX = function(x){
-    return x + this.canvas.getBoundingClientRect().width/2;
-  }
-
-  this.remapY = function(y){
-    return y + this.canvas.getBoundingClientRect().height/2;
+  // Normally 1 pixel is 1 mm, with Mirobot starting in the middle. When there's paper, all of it is shown between
+  // the labels at the top and the settings at the bottom
+  this.view = function(){
+    var box = this.canvas.getBoundingClientRect();
+    var paper = Paper.current();
+    if(!paper) return {x: box.width / 2, y: box.height / 2, scale: 1};
+    var top = 30, bottom = 75, side = 10;
+    var height = Math.max(box.height - top - bottom, 20);
+    return {
+      x: box.width / 2,
+      y: top + height / 2,
+      scale: Math.min(Math.max(box.width - side * 2, 20) / paper.width, height / paper.height),
+      paper: paper
+    };
   }
 
   this.drawTurtle = function(){
     var points = [[6, 6], [0, -10], [-6, 6]]
     rotate(points, this.angle);
+    // It's always the same size, so that it can be seen
+    var view = this.view();
+    var x = view.x + this.robotLoc.x * view.scale;
+    var y = view.y + this.robotLoc.y * view.scale;
 
     this.context.strokeStyle = '#EE0000';
     this.context.fillStyle = (this.penDown ? "rgba(255, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.7)");
     this.context.beginPath();
     this.context.lineWidth = 1;
-    this.context.moveTo(self.remapX(this.robotLoc.x+points[2][0]), self.remapY(this.robotLoc.y+points[2][1]));
+    this.context.moveTo(x + points[2][0], y + points[2][1]);
     for(var i = 0; i<points.length; i++){
-      this.context.lineTo(self.remapX(this.robotLoc.x+points[i][0]), self.remapY(this.robotLoc.y+points[i][1]));
+      this.context.lineTo(x + points[i][0], y + points[i][1]);
     }
     this.context.stroke();
     this.context.fill();
@@ -352,8 +374,9 @@ var Turtle = function(el){
     //draw the base grid
     this.drawGrid();
     //draw each line
+    var view = this.view();
     for(var i=0; i<self.drawList.length; i++){
-      self.drawList[i].draw(self.context, {x: self.remapX(0), y: self.remapY(0)});
+      self.drawList[i].draw(self.context, view);
     }
     //draw the robot
     this.drawTurtle();
@@ -400,7 +423,7 @@ var Turtle = function(el){
     this.stopped = false;
     var rate = 1;
     var steps = Math.abs(angle / rate);
-    var amount = angle / steps;
+    var amount = steps ? angle / steps : 0;
     var startAngle = self.angle;
     var step = 0;
 
@@ -410,6 +433,44 @@ var Turtle = function(el){
       step += self.speed;
       if(step > steps) step = steps;
       self.angle = startAngle + (amount * step);
+      self.draw();
+      if(step === steps){
+        self.moving = false;
+        self.currentCB = null;
+        cb();
+      }else{
+        window.requestAnimationFrame(animate);
+      }
+    }
+    animate();
+  }
+
+  // Curves are made of lots of short lines. A negative radius goes to the left
+  this.arc = function(angle, radius, cb){
+    this.currentCB = cb;
+    if(this.moving) return;
+    this.moving = true;
+    this.stopped = false;
+    var length = Math.abs(angle * radius * Math.PI / 180);
+    var steps = Math.max(1, Math.min(2000, Math.ceil(Math.max(length, Math.abs(angle)))));
+    if(!length) steps = 0;
+    var start = this.robotLoc, startAngle = this.angle, step = 0;
+    var turn = radius < 0 ? -angle : angle;
+    var place = function(step){
+      var from = startAngle * Math.PI / 180, to = from + turn * step / steps * Math.PI / 180;
+      return {x: start.x + radius * (Math.cos(from) - Math.cos(to)), y: start.y + radius * (Math.sin(from) - Math.sin(to))};
+    }
+
+    var animate = function(){
+      if(self.stopped) return;
+      if(self.paused) return window.requestAnimationFrame(animate);
+      for(var i = 0; i < self.speed && step < steps; i++){
+        var next = place(++step), line = new Line(self.robotLoc.x, self.robotLoc.y, next.x, next.y, 1, self.penDown);
+        line.currentStep = 1;
+        self.drawList.push(line);
+        self.robotLoc = next;
+        self.angle = startAngle + turn * step / steps;
+      }
       self.draw();
       if(step === steps){
         self.moving = false;
@@ -441,6 +502,7 @@ var Turtle = function(el){
 
   this.stop = function(cb){
     this.stopped = true;
+    this.paused = false;
     this.moving = false;
     if(this.currentCB) this.currentCB();
     if(cb) cb();
@@ -469,11 +531,17 @@ var Turtle = function(el){
   }
 
   this.drawGrid = function(){
-    var gridSize = 100;
+    var view = this.view();
+    var gridSize = 100 * view.scale;
     var w = this.canvas.getBoundingClientRect().width;
     var h = this.canvas.getBoundingClientRect().height;
-    var x = (w/2)%gridSize;
-    var y = (h/2)%gridSize;
+    var x = view.x%gridSize;
+    var y = view.y%gridSize;
+    if(view.paper){
+      var paperW = view.paper.width * view.scale, paperH = view.paper.height * view.scale;
+      this.context.fillStyle = '#FFF';
+      this.context.fillRect(view.x - paperW / 2, view.y - paperH / 2, paperW, paperH);
+    }
     this.context.beginPath();
     this.context.strokeStyle = '#DDD';
     this.context.lineWidth = 1;

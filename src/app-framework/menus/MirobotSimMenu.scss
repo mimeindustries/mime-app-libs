@@ -4,6 +4,10 @@
   min-height:150px;
   width: 300px;
   height:300px;
+  // It can be resized, and remembers the size, so keep it on the screen
+  box-sizing:border-box;
+  max-width:calc(100vw - 20px);
+  max-height:calc(100vh - 80px);
   position: absolute;
   background:#EEE;
   top:70px;
@@ -50,6 +54,39 @@
   }
 }
 
+.paperControl{
+  display:inline-flex;
+  max-width:100%;
+  gap:4px;
+  align-items:stretch;
+
+  select, button, #simArea & button{
+    position:static;
+    margin:0;
+    height:1.9rem;
+    box-sizing:border-box;
+    padding:0 0.4em;
+    font-size:0.9rem;
+    color:#444;
+    background:#FFF;
+    border:1px solid #BBB;
+    border-radius:4px;
+  }
+  select{
+    min-width:0;
+  }
+  button, #simArea & button{
+    flex:none;
+    width:1.9rem;
+    padding:0;
+    font-size:1.1rem;
+    cursor:pointer;
+  }
+  button:disabled, #simArea & button:disabled{
+    visibility:hidden;
+  }
+}
+
 #sim.menuItem{
   font-size:120%;
   padding:14px 10px 0;
@@ -61,6 +98,12 @@
     vertical-align:top;
     color: rgba(0,0,0,0.6);
     text-shadow: 3px 3px 3px rgba(255,255,255,0.1);
+  }
+  // So that the header doesn't take up so much of a phone
+  @media (max-width:480px){
+    span{
+      display:none;
+    }
   }
 }
 

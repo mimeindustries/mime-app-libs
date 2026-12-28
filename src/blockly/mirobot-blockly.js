@@ -1,11 +1,11 @@
-function MirobotRunner(mirobot){
+function MirobotRunner(mirobot, workspace){
   var self = this;
   this.mirobot = mirobot;
   this.stack = [];
   
   this.run = function(prog){
     var self = this;
-    console.log(prog);
+    this.stack = [];
     try {
       eval(prog);
     } catch (e) {
@@ -26,14 +26,13 @@ function MirobotRunner(mirobot){
   
   var runCmd = function(fn, el){
     return function(){
-      Blockly.mainWorkspace.traceOn(true)
       self.highlight(el);
       fn();
     }
   }
   
   this.highlight = function(id){
-    Blockly.mainWorkspace.highlightBlock(id);
+    workspace.highlightBlock(id || null);
   }
   
   this.runNext = function(){
@@ -41,7 +40,7 @@ function MirobotRunner(mirobot){
       var next = this.stack.shift();
       next();
     }else{
-      Blockly.mainWorkspace.highlightBlock();
+      this.highlight();
     }
   }
   
@@ -83,11 +82,35 @@ MirobotBlockly.prototype = {
   init: function(id){
     var self = this;
 
-  	this.workspace = Blockly.inject(this.editorId,
-      {toolbox: document.getElementById('toolbox'),
-      media: '/a/bm/'});
+    this.workspace = Blockly.inject(this.editorId, {
+      toolbox: document.getElementById('toolbox'),
+      media: '/a/bm/',
+      sounds: !window.smallBuild,
+      // Rounded blocks, like the ones in Scratch
+      renderer: 'zelos',
+      theme: this.theme(),
+      trashcan: true,
+      zoom: {controls: true, wheel: false, pinch: true, startScale: 0.75, minScale: 0.4, maxScale: 2},
+      move: {scrollbars: true, drag: true, wheel: true}
+    });
 
     window.addEventListener('resize', function(){ self.resize(); });
+  },
+  theme: function(){
+    var blocks = {}, categories = {};
+    var colours = {
+      robot: '#e8453c', logic: '#3f8ee0', loop: '#e39a0b', math: '#3fa34d', list: '#7a5cc9', variable: '#e0701f', procedure: '#d6457f'
+    };
+    for(var name in colours){
+      blocks[name + '_blocks'] = {colourPrimary: colours[name]};
+      categories[name + '_category'] = {colour: colours[name]};
+    }
+    return Blockly.Theme.defineTheme('robot', {
+      name: 'robot',
+      base: Blockly.Themes.Zelos,
+      blockStyles: blocks,
+      categoryStyles: categories
+    });
   },
   initControls: function(id){ 
     var self = this;
@@ -102,6 +125,7 @@ MirobotBlockly.prototype = {
     // Find the top of the buttons
     var height = window.innerHeight - document.getElementById(this.editorId).offsetTop - this.controls.getBoundingClientRect().height - 10;
     document.getElementById(this.editorId).style.height = height + "px";
+    Blockly.svgResize(this.workspace);
   },
   helpHandler: function(){
     if(this.help.style.display !== 'block'){
@@ -118,18 +142,27 @@ MirobotBlockly.prototype = {
   },
   clickRun: function(){
     if(!this.mirobot.ready()) return;
+    var resuming = this.paused && this.mirobot.msg_stack.length > 0;
+    if(this.paused) this.mirobot.resume();
+    this.paused = false;
     this.setRunButtonState('pause');
+    if(resuming) return;
     
-    var code = Blockly.Mirobot.workspaceToCode();
+    var code = Blockly.JavaScript.workspaceToCode(this.workspace);
     this.runner.run(code);
+    // There might not have been anything to send
+    if(this.mirobot.msg_stack.length === 0) this.setRunButtonState('run');
   },
   clickPause: function(){
     if(!this.mirobot.ready()) return;
+    this.paused = true;
+    this.mirobot.pause();
     this.setRunButtonState('run');
   },
   clickStop: function(){
     if(!this.mirobot.ready()) return;
     this.mirobot.stop();
+    this.paused = false;
     if(this.runner) this.runner.stack = [];
     this.setRunButtonState('run');
   },
@@ -137,12 +170,14 @@ MirobotBlockly.prototype = {
     this.clearProgram();
   },
   completeHandler: function(msg){
+    if(this.paused) this.mirobot.resume();
+    this.paused = false;
     this.setRunButtonState('run');
   },
   setMirobot: function(mirobot){
     var self = this;
     this.mirobot = mirobot;
-    this.runner = new MirobotRunner(mirobot)
+    this.runner = new MirobotRunner(mirobot, this.workspace);
     this.mirobot.addEventListener('programComplete', function(msg){ self.completeHandler(msg); });
     this.mirobot.addEventListener('readyStateChange', function(){ self.updateMirobotState() });
     this.updateMirobotState();
@@ -154,15 +189,27 @@ MirobotBlockly.prototype = {
     }else{
       this.controls.classList.remove('ready');
       this.controls.classList.add('notReady');
+      // We've lost the robot, so whatever it was doing has gone
+      this.setRunButtonState('run');
     }
   },
   saveProgram: function(){
-    return Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(Blockly.getMainWorkspace()));
+    return Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(this.workspace));
   },
   loadProgram: function(prog){
-    return Blockly.Xml.domToWorkspace(Blockly.getMainWorkspace(), Blockly.Xml.textToDom(prog))
+    var xml = Blockly.utils.xml.textToDom(prog);
+    // The blocks were smaller in the older version of Blockly, so move them apart in programs which it saved
+    if(xml.namespaceURI !== Blockly.utils.xml.NAME_SPACE){
+      for(var i = 0; i < xml.children.length; i++){
+        ['x', 'y'].forEach(function(name){
+          var value = parseFloat(xml.children[i].getAttribute(name));
+          if(value) xml.children[i].setAttribute(name, Math.round(value * 1.4));
+        });
+      }
+    }
+    return Blockly.Xml.domToWorkspace(xml, this.workspace);
   },
   clearProgram: function(){
-    return Blockly.getMainWorkspace().clear()
+    return this.workspace.clear();
   }
 }

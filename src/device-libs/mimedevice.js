@@ -6,6 +6,8 @@ var MimeDevice = function(url){
   this.connected = false;
   this.error = false;
   this.timeoutTimer = undefined;
+  this.retryTimer = undefined;
+  this.unreadable = 0;
   this.devices = {};
   this.discoveryURL = undefined;
   this.deviceState = 'idle',
@@ -120,7 +122,16 @@ var MimeDevice = function(url){
       if(this.ws.readyState === WebSocket.OPEN){
         this.ws.close();
       }
-      this.msg_stack = [];
+      // Drop anything waiting for the device, but let the simulator carry on while we try to reconnect
+      var self = this;
+      var current = this.msg_stack[0];
+      this.msg_stack = this.msg_stack.filter(function(msg){
+        return self.simulating && self.sim && self.sim.supports(msg);
+      });
+      if(!current || this.msg_stack[0] !== current){
+        this.deviceState = 'idle';
+        this.process_msg_queue();
+      }
     }else{
       console.log(err);
     }
@@ -163,6 +174,44 @@ var MimeDevice = function(url){
     }
   }
   
+  // The first command in the queue has finished, so move on to the next one
+  this.finish_msg = function(msg){
+    var id = this.msg_stack[0].id;
+    var cb = this.cbs[id];
+    delete this.cbs[id];
+    if(cb){
+      // An error in here mustn't hold up the queue
+      try {
+        cb('complete', msg);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    this.msg_stack.shift();
+    this.unreadable = 0;
+    if(this.msg_stack.length === 0){
+      this.emitEvent('programComplete');
+    }
+    this.deviceState = 'idle';
+    this.process_msg_queue();
+  }
+
+  this.skip_msg = function(error){
+    console.warn('Skipped ' + this.msg_stack[0].cmd + ': ' + error);
+    // There's no result, so msg is left out
+    this.finish_msg({status: 'error', id: this.msg_stack[0].id, error: error});
+  }
+
+  // Send the first command in the queue again, unless something has happened to it in the meantime
+  this.retry_msg = function(){
+    var self = this;
+    var msg = this.msg_stack[0];
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(function(){
+      if(self.msg_stack[0] === msg && self.deviceState === 'receiving') self.send_msg(msg);
+    }, 500);
+  }
+
   this.handle_msg = function(msg){
     if(typeof msg === 'object' && typeof msg.data === 'string') msg = JSON.parse(msg.data);
     console.log(msg);
@@ -178,16 +227,26 @@ var MimeDevice = function(url){
         }
         this.deviceState = 'running';
       }else if(msg.status === 'complete'){
-        if(this.cbs[msg.id]){
-          this.cbs[msg.id]('complete', msg);
-          delete this.cbs[msg.id];
+        this.finish_msg(msg);
+      }else if(msg.status === 'error' && this.deviceState === 'receiving'){
+        if(msg.msg === 'Command not recognised' || msg.msg === 'No cmd'){
+          // This is never going to work, so carry on without it
+          this.skip_msg(msg.msg);
+        }else{
+          // It's still busy with something else, e.g. from another browser. Missing out a command
+          // would spoil the rest of the program, so wait for it to finish
+          this.retry_msg();
         }
-        this.msg_stack.shift();
-        if(this.msg_stack.length === 0){
-          this.emitEvent('programComplete');
+      }
+    }else if(msg.status === 'error' && !msg.id && msg.msg !== 'Too many connections'){
+      // The device couldn't read a message and can't tell us which one. It's only likely to be ours
+      // if we're waiting to hear back, and if it keeps happening then there's something wrong with it
+      if(this.msg_stack.length > 0 && this.deviceState === 'receiving'){
+        if(this.unreadable++ < 10){
+          this.retry_msg();
+        }else{
+          this.skip_msg(msg.msg);
         }
-        this.deviceState = 'idle';
-        this.process_msg_queue();
       }
     }else{
       if(this.cbs[msg.id]){
@@ -205,13 +264,18 @@ var MimeDevice = function(url){
     var self = this;
     this.send({cmd:'stop'}, function(state, msg, recursion){
       if(state === 'complete' && !recursion){
-        for(var i in self.cbs){
-          self.cbs[i]('complete', undefined, true);
-        }
-        self.emitEvent('programComplete');
-        self.robot_state = 'idle';
+        Object.keys(self.cbs).forEach(function(id){
+          // An error in one of these mustn't prevent the queue from being cleared
+          try {
+            self.cbs[id]('complete', {status: 'complete', id: id}, true);
+          } catch (e) {
+            console.error(e);
+          }
+        });
+        self.deviceState = 'idle';
         self.msg_stack = [];
         self.cbs = {};
+        self.emitEvent('programComplete');
         if(cb){ cb(state); }
       }
     });
@@ -246,7 +310,6 @@ var MimeDevice = function(url){
   this.addCmd('setConfig');
   this.addCmd('resetConfig');
   this.addCmd('startWifiScan');
-  this.addCmd('stop');
   this.addCmd('pause');
   this.addCmd('resume');
   this.addCmd('updateFirmware');

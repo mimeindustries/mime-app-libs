@@ -1,0 +1,101 @@
+.svgDraw{
+  display:flex;
+  flex-wrap:wrap;
+}
+
+.svgDraw .panel{
+  width:240px;
+  margin:0 15px 15px 0;
+  line-height:1.4;
+}
+
+.svgDraw .file{
+  display:none;
+}
+
+.svgDraw button{
+  font-size:110%;
+  padding:6px 14px;
+  margin:0 6px 6px 0;
+}
+
+.svgDraw label{
+  display:block;
+  margin:12px 0;
+}
+
+.svgDraw .paperSize{
+  margin:12px 0;
+}
+
+.svgDraw .paperControl{
+  vertical-align:middle;
+}
+
+.svgDraw .paperControl button{
+  margin:0;
+  padding:0;
+  font-size:1.1rem;
+}
+
+.svgDraw .size{
+  width:70px;
+  font-size:100%;
+}
+
+.svgDraw .detail{
+  width:130px;
+  vertical-align:middle;
+}
+
+.svgDraw .fileName{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.svgDraw .info{
+  font-weight:bold;
+}
+
+.svgDraw .place, .svgDraw .skipped{
+  margin:10px 0;
+  color:#666;
+}
+
+.svgDraw .error{
+  color:#D12121;
+}
+
+.svgDraw .preview{
+  position:relative;
+  flex:1 1 300px;
+  height:75vh;
+  border:1px solid #AAA;
+}
+
+.svgDraw canvas{
+  position:absolute;
+  width:100%;
+  height:100%;
+}
+
+.svgDraw .gridLabel{
+  position:absolute;
+  bottom:3px;
+  left:3px;
+  color:#AAA;
+}
+
+.svgDraw .drop{
+  position:absolute;
+  top:25%;
+  width:100%;
+  text-align:center;
+  color:#666;
+}
+
+.svgDraw .drawings{
+  max-width:150px;
+  font-size:100%;
+}

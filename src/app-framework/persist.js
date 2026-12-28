@@ -175,6 +175,7 @@ Persister.prototype = {
   },
   new: function(){
     this.currentProgram = undefined;
+    this.localStorage.removeItem('/' + this.namespace + '/currentProgram', function(){});
     this.clearHandler();
     this.notify();
   },

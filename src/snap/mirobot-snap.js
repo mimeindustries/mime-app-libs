@@ -1,264 +1,46 @@
-SpriteMorph.prototype.categories.push('mirobot');
-SpriteMorph.prototype.blockColor.mirobot = new Color(255, 0, 0);
+// Mirobot's blocks for Snap! robot-snap.js adds them
+(function(){
+  var stage;
 
-//Functions to handle events coming from Mirobot
-StageMorph.prototype.setupMirobotEvents = function () {
-  var procs = [],
-      bumpHats = [],
-      lineHats = [],
-      ide = this.parentThatIsA(IDE_Morph),
-      myself = this;
+  addRobotToSnap({
+    category: 'mirobot',
+    name: 'Mirobot',
+    device: function(){ return mirobot; },
+    blocks: {
+      mirobotForward: {command: 'forward', spec: 'move forward by %n mm', defaults: [100]},
+      mirobotBack: {command: 'back', spec: 'move back by %n mm', defaults: [100]},
+      mirobotLeft: {command: 'left', spec: 'turn $counterclockwise %n degrees', defaults: [90]},
+      mirobotRight: {command: 'right', spec: 'turn $clockwise %n degrees', defaults: [90]},
+      mirobotStop: {command: 'stop', spec: 'stop'},
+      mirobotPenup: {command: 'penup', spec: 'pen up'},
+      mirobotPendown: {command: 'pendown', spec: 'pen down'},
+      mirobotBeep: {command: 'beep', spec: 'beep for %n seconds', defaults: [0.5], convert: function(seconds){ return Math.round(seconds * 1000); }},
+      mirobotBumpSensor: {state: 'collideState', spec: 'bump sensor'},
+      mirobotLineSensor: {state: 'followState', spec: 'line sensor'},
+      mirobotBumpEvent: {event: 'bump', spec: 'when I bump into something'},
+      mirobotLineEvent: {event: 'line', spec: 'when the line sensor changes'}
+    },
+    palette: ['mirobotForward', 'mirobotBack', 'mirobotLeft', 'mirobotRight', 'mirobotStop', '-', 'mirobotPenup', 'mirobotPendown', '-',
+      'mirobotBeep', '-', 'mirobotBumpSensor', '-', 'mirobotLineSensor', '-', 'mirobotBumpEvent', 'mirobotLineEvent'],
 
-  this.children.concat(this).forEach(function (morph) {
-    if (morph instanceof SpriteMorph || morph instanceof StageMorph) {
-      bumpHats = bumpHats.concat(morph.allHatBlocksFor('__mirobot_bump__'));
-      lineHats = lineHats.concat(morph.allHatBlocksFor('__mirobot_line__'));
+    // Mirobot only tells us about its sensors when something needs them
+    onStart: function(newStage){
+      var alreadyListening = !!stage;
+      stage = newStage;
+      if(!alreadyListening){
+        mirobot.addEventListener('collide', function(){ if(stage.listenForBumps) fireSnapRobotEvent(stage, 'bump'); });
+        mirobot.addEventListener('follow', function(){ if(stage.listenForLines) fireSnapRobotEvent(stage, 'line'); });
+      }
+      stage.listenForBumps = hasSnapRobotEvent(stage, 'bump');
+      stage.listenForLines = hasSnapRobotEvent(stage, 'line');
+      if(stage.listenForBumps) mirobot.collideSensorNotify(true);
+      if(stage.listenForLines) mirobot.followSensorNotify(true);
+    },
+    onStop: function(){
+      if(!stage) return;
+      if(stage.listenForBumps && mirobot.connected) mirobot.collideSensorNotify(false);
+      if(stage.listenForLines && mirobot.connected) mirobot.followSensorNotify(false);
+      stage.listenForBumps = stage.listenForLines = false;
     }
   });
-
-  var collideHandler = function(e){
-    if(bumpHats.length > 0){
-      myself.fireMirobotEvent('bump');
-    }
-  }
-
-  var followHandler = function(e){
-    if(lineHats.length > 0){
-      myself.fireMirobotEvent('line');
-    }
-  }
-
-  if(bumpHats.length > 0){
-    //Set up the bump event handling
-    mirobot.collideSensorNotify(true, function(){
-      mirobot.addEventListener('collide', collideHandler);
-    });
-  }
-
-  if(lineHats.length > 0){
-    //Set up the line event handling
-    mirobot.followSensorNotify(true, function(){
-      mirobot.addEventListener('follow', followHandler);
-    });
-  }
-  return procs;
-}
-
-StageMorph.prototype.stopMirobotEvents = function () {
-  if(!mirobot.ready()) return;
-  mirobot.stop(function(){
-    //Set up the bump event handling
-    mirobot.collideSensorNotify(false, function(){});
-    //Set up the line event handling
-    mirobot.followSensorNotify(false, function(){});
-  });
-}
-
-StageMorph.prototype.fireMirobotEvent = function (type) {
-  var procs = [],
-      hats = [],
-      ide = this.parentThatIsA(IDE_Morph),
-      myself = this;
-
-  this.children.concat(this).forEach(function (morph) {
-    if (morph instanceof SpriteMorph || morph instanceof StageMorph) {
-      hats = hats.concat(morph.allHatBlocksFor('__mirobot_' + type + '__'));
-    }
-  });
-  hats.forEach(function (block) {
-    procs.push(myself.threads.startProcess(block, myself.isThreadSafe));
-  });
-  return procs;
-}
-
-
-// Mirobot functions
-Process.prototype.mirobotForward = function (distance) {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.forward(distance, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotBack = function (distance) {
-    // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.back(distance, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotLeft = function (angle) {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.left(angle, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotRight = function (angle) {
-    // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.right(angle, function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotPenup = function () {
-    // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.penup(function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotPendown = function () {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.pendown(function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-      });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotBeep = function (seconds) {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.beep(Math.round(seconds * 1000), function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotStop = function () {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    mirobot.stop(function(state, msg){
-      if(state === 'complete' && self.context){
-        self.context.proceed = true;
-      }
-    });
-  }
-  if(this.context.proceed){
-    return null;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotBumpSensor = function () {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    this.context.result = null;
-    mirobot.collideState(function(state){
-      self.context.result = state;
-      self.context.proceed = true;
-    });
-  }
-  if(this.context.proceed){
-    return this.context.result;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
-
-Process.prototype.mirobotLineSensor = function () {
-  // interpolated
-  if(!mirobot.ready()) return;
-  if (typeof this.context.proceed === 'undefined') {
-    var self = this;
-    this.context.proceed = false;
-    this.context.result = null;
-    mirobot.followState(function(state){
-      self.context.result = state;
-      self.context.proceed = true;
-    });
-  }
-  if(this.context.proceed){
-      return this.context.result;
-  }
-  this.pushContext('doYield');
-  this.pushContext();
-}
+})();

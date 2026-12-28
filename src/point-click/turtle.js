@@ -30,7 +30,6 @@ Turtle.prototype = {
     if(self.moving) return;
     self.point(e);
     this.prev_angle = this.curr_angle;
-    this.curr_angle = this.angle;
     self.moving = true;
     var rate = 5;
     var dx = this.mouse_x(e) - self.bot_x();
@@ -68,20 +67,17 @@ Turtle.prototype = {
     this.robot.style.top = parseFloat(this.robot.style.top.replace('px', '')) + y + "px";
   },
   storeMove: function(angle, distance){
-    if(this.program.length === 0){
-      turnangle = angle
-    }else{
-      turnangle = this.prev_angle - angle;
+    var turnangle = Math.round(this.prev_angle - angle);
+    while(turnangle > 180){ turnangle -= 360}
+    while(turnangle < -180){ turnangle += 360}
+    // The way the robot is really facing, so that the rounding doesn't add up over a drawing
+    this.curr_angle = this.prev_angle - turnangle;
+    if(turnangle !== 0){
+      this.pushScript(turnangle < 0 ? 'right' : 'left', Math.abs(turnangle));
     }
-    turnangle = Math.floor(turnangle);
-    if(turnangle != 0){
-      if(turnangle > 180){ turnangle -= 360}
-      if(turnangle < -180){ turnangle += 360}
-      var dir = turnangle < 0 ? 'right' : 'left';
-      this.pushScript(dir, Math.floor(Math.abs(turnangle)));
-    }
-    if(Math.floor(distance) != 0){
-      this.pushScript('forward', Math.floor(distance));
+    distance = Math.round(distance);
+    if(distance !== 0){
+      this.pushScript('forward', distance);
     }
   },
   pushScript: function(func, arg){
@@ -118,6 +114,9 @@ Turtle.prototype = {
   },
   resetControlHandler: function(e){
     this.moving = false;
+    // The robot is drawn facing up again
+    this.program = [];
+    this.angle = this.prev_angle = this.curr_angle = 0;
     this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.drawGrid();
     this.js.value = '';
