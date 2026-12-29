@@ -102,9 +102,9 @@ MearmBlockly.prototype = {
   },
   theme: function(){
     var blocks = {}, categories = {};
-    // MeArm's own colours (src/mearm-wifi/theme/base.scss)
-    var blue = '#2f63d8', navy = '#1b365d', slate = '#4a5f7d', ice = '#edf4fa', line = '#c3d0de';
-    var colours = {robot: blue, logic: slate, loop: navy, math: slate, list: slate, variable: slate, procedure: slate};
+    var colours = {
+      robot: '#e8453c', logic: '#3f8ee0', loop: '#e39a0b', math: '#3fa34d', list: '#7a5cc9', variable: '#e0701f', procedure: '#d6457f'
+    };
     for(var name in colours){
       blocks[name + '_blocks'] = {colourPrimary: colours[name]};
       categories[name + '_category'] = {colour: colours[name]};
@@ -114,7 +114,6 @@ MearmBlockly.prototype = {
       base: Blockly.Themes.Zelos,
       blockStyles: blocks,
       categoryStyles: categories,
-      componentStyles: {toolboxBackgroundColour: ice, toolboxForegroundColour: navy, flyoutBackgroundColour: ice, flyoutForegroundColour: navy, flyoutOpacity: 1, scrollbarColour: line},
       fontStyle: {family: 'Roboto, Arial, sans-serif'}
     });
   },

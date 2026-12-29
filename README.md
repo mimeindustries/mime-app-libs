@@ -65,7 +65,8 @@ robot are in `src/mearm-wifi/` and `src/mirobot/`: `index.html`, `apps.json`, an
 for each app (the `init()` function that `index.html` calls once the app's script has loaded).
 
 How MeArm looks is in `src/mearm-wifi/theme/`. Its CSS goes after the CSS that's shared with Mirobot, so changing it
-doesn't change Mirobot. The colours are at the top of `base.scss`, and Blockly's are in `src/blockly/mearm-blockly.js`. It
+doesn't change Mirobot. The colours are at the top of `base.scss`. Blockly has
+its own ones, in `src/blockly/mearm-blockly.js`. It
 also has the logo, and the Roboto font (with only the characters that the pages need, see `roboto-LICENSE.txt`).
 
 What's included
