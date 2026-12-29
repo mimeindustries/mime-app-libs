@@ -49,14 +49,17 @@ const TARGETS = {
     device: 'device-libs/mearm.js',
     // The joint sliders in the header (ranges come from the firmware's getLimits)
     baseJs: ['app-framework/menus/nouislider.js', 'app-framework/menus/MeArmControlMenu.js'],
-    baseScss: [],
+    baseScss: ['mearm-wifi/theme/base.scss'],
+    builtinScss: ['mearm-wifi/theme/builtin.scss'],
+    editorScss: ['mearm-wifi/theme/editor.scss'],
     blockly: ['blockly/mearm-blockly.js', 'blockly/mearm-blocks.js'],
     snap: 'snap/mearm-snap.js',
     builtin: [],
     python: ['python/mearm.py', 'python/_mearm.js'],
     apps: [
       { name: 'calibrate.js.gz', js: ['calibrate/joint-maths.js', 'mearm-wifi/apps/calibrate.js'] },
-      { name: 'calibrate.css.gz', scss: ['calibrate/calibrate-mearm.scss'] }
+      { name: 'calibrate.css.gz', scss: ['calibrate/calibrate-mearm.scss'] },
+      { name: 'roboto.woff2', copy: 'mearm-wifi/theme/roboto.woff2' }
     ]
   },
   mirobot: {
@@ -65,6 +68,8 @@ const TARGETS = {
     // The simulator that draws what Mirobot would do
     baseJs: ['app-framework/paper.js', 'app-framework/menus/MirobotSimMenu.js'],
     baseScss: ['app-framework/menus/MirobotSimMenu.scss'],
+    builtinScss: [],
+    editorScss: [],
     blockly: ['blockly/mirobot-blockly.js', 'blockly/mirobot-blocks.js'],
     snap: 'snap/mirobot-snap.js',
     // Shows what a program will draw next to it
@@ -119,7 +124,7 @@ function firmwareFiles(t) {
       'app-framework/persist.js',
       'app-framework/mime-conn.js'
     ]},
-    { name: '/BuiltinUI.css.gz', mime: 'text/css', scss: ['builtin-ui/BuiltinUI.scss'] },
+    { name: '/BuiltinUI.css.gz', mime: 'text/css', scss: ['builtin-ui/BuiltinUI.scss', ...t.builtinScss] },
     { name: '/BuiltinUI.js.gz', mime: 'application/javascript', js: [
       'builtin-ui/DraggableList.js',
       ...t.builtin,
@@ -169,7 +174,7 @@ function dataFiles(t) {
       'editor/ace/1.45.2/ext-searchbox.js',
       'editor/editor.js'
     ]},
-    { name: 'editor.css.gz', scss: ['editor/editor.scss'] },
+    { name: 'editor.css.gz', scss: ['editor/editor.scss', ...t.editorScss] },
     { name: 'js-mode.js.gz', js: ['editor/ace/1.45.2/mode-javascript.js'] },
     ...small ? [] : [{ name: 'worker-javascript.js.gz', js: ['editor/ace/1.45.2/worker-javascript.js'] }],
     { name: 'py-mode.js.gz', js: ['editor/ace/1.45.2/mode-python.js'] },
@@ -261,7 +266,14 @@ function buildCss(files) {
     loadPaths: [path.dirname(srcPath(rel))],
     silenceDeprecations: ['import', 'global-builtin', 'slash-div'],
     quietDeps: true
-  }).css);
+  }).css
+    // url(inline:logo.png) puts a picture in the CSS, so that it isn't another file to get from the robot
+    .replace(/url\(inline:([\w.-]+)\)/g, (match, name) =>
+      'url(data:' + MIME_TYPES[path.extname(name)] + ';base64,' + read(path.join(path.dirname(rel), name)).toString('base64') + ')')
+    // Sass puts a byte order mark at the start if there's anything that isn't ASCII, which breaks the first rule when
+    // it's after another file. The reset in main.scss has always been broken by it, and the pages are designed around
+    // that, so it's only taken off MeArm's own files
+    .replace(/^\uFEFF/, rel.startsWith('mearm-wifi/') ? '' : '\uFEFF'));
   return Buffer.from(css.join('\n'), 'utf8');
 }
 
@@ -316,7 +328,8 @@ function buildInfo(builtAt) {
 // The type of a file in data/, for when it's served from web.h instead
 const MIME_TYPES = {
   '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.mp3': 'audio/mpeg', '.cur': 'image/x-icon'
+  '.png': 'image/png', '.mp3': 'audio/mpeg', '.cur': 'image/x-icon',
+  '.woff2': 'font/woff2'
 };
 function embedded(f) {
   const mime = MIME_TYPES[path.extname(f.name.replace(/\.gz$/, ''))];

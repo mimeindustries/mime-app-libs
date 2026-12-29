@@ -103,7 +103,7 @@ appTest('MeArm UI, and the limits', '', 5, async (page, robot) => {
   await page.waitForSelector('#saveMenu', {state: 'attached'});
   await openSaved(page, 'mine');
   const move = page.locator('.editor ol.program .fn-move');
-  await until('the range', async () => await move.locator('.rangeHint').textContent() === '(0\u201380\u00b0)');
+  await until('the range', async () => await move.locator('.rangeHint').textContent() === '(0 to 80\u00b0)');
   assert.strictEqual(await page.locator('.preview, .previewSwitch').count(), 0, 'nothing to preview');
   await page.click('.editor .run');
   await until('the end', () => robot.finished.length === 5);
@@ -197,8 +197,12 @@ for(const [name, width, height] of [['phone', 320, 568], ['sideways phone', 700,
       const page = await open(context, app);
       await page.waitForLoadState('networkidle');
       const problems = await page.evaluate(() => {
+        // Phones have a button to show some of the menus
+        const more = document.querySelector('#more');
+        if(more.offsetWidth) more.click();
         const problems = [], width = document.documentElement.clientWidth;
         for(const item of document.querySelectorAll('#menu .menuItem')){
+          if(item === more) continue;
           const wrapper = item.querySelector('.wrapper');
           for(const el of [item, wrapper]){
             if(!el) continue;
@@ -232,4 +236,44 @@ appTest('every app loads', '', 2, async (first, robot, context) => {
 test('the files fit on MeArm', () => {
   const used = spaceNeeded(dist, 8192);
   assert.ok(used + 32768 <= 2072576, `${used} bytes used`);
+});
+
+appTest('losing the connection to MeArm', '', 1, async (page, robot) => {
+  const state = () => page.textContent('#conn .state');
+  assert.strictEqual(await state(), 'Connected');
+  await robot.stop();
+  await page.waitForSelector('#lost[open]', {timeout: 20000});
+  assert.strictEqual(await state(), 'Not connected');
+  assert.ok(!await page.isVisible('#control'), 'the joints are hidden');
+  // It isn't in the way of writing a program, and only comes up once
+  await page.click('#lost .close');
+  await wait(8000);
+  assert.ok(!await page.isVisible('#lost'), 'it stays closed');
+  await robot.start();
+  await until('it to connect again', async () => await state() === 'Connected');
+  assert.ok(await page.isVisible('#control'));
+  // It closes by itself if MeArm comes back
+  await robot.stop();
+  await page.waitForSelector('#lost[open]', {timeout: 20000});
+  await robot.start();
+  await page.click('#lost .main');
+  await until('it to close', async () => !await page.isVisible('#lost'));
+});
+
+test('the pages say which app is open', async () => {
+  const context = await browser.newContext();
+  const robot = new Robot(1);
+  await robot.start();
+  try {
+    for(const [app, name] of [['', 'Build a program'], ['?blockly', 'Blockly'], ['?calibrate', 'Calibrate MeArm']]){
+      const page = await open(context, app);
+      await page.waitForSelector('#apps li.current', {state: 'attached'});
+      assert.strictEqual(await page.textContent('#header .title'), name);
+      assert.strictEqual(await page.title(), name + ' - MeArm');
+      assert.deepStrictEqual(await page.locator('#apps li.current .name').allTextContents(), [name]);
+    }
+  } finally {
+    await context.close();
+    await robot.stop();
+  }
 });

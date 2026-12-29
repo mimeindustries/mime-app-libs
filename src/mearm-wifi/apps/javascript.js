@@ -28,12 +28,12 @@ var init = function(){
           '  <h2 data-l10n=":js-help-title">Controlling MeArm with Javascript</h2>' +
           '  <p data-l10n=":js-help-intro">Use these simple commands to get started controlling MeArm:</p>' +
           '  <ul>' +
-          '    <li><em>mearm.openGrip()</em> - <span data-l10n=":js-openGrip-help">open the grip</span></li>' +
-          '    <li><em>mearm.closeGrip()</em> - <span data-l10n=":js-closeGrip-help">close the grip</span></li>' +
-          '    <li><em>mearm.moveBaseTo(angle)</em> - <span data-l10n=":js-moveBaseTo-help">turn the base to the angle</span></li>' +
-          '    <li><em>mearm.moveRightTo(angle)</em> - <span data-l10n=":js-moveRightTo-help">turn the right part to the angle</span></li>' +
-          '    <li><em>mearm.moveLeftTo(angle)</em> - <span data-l10n=":js-moveLeftTo-help">turn the left part to the angle</span></li>' +
-          '    <li><em>mearm.moveGripTo(angle)</em> - <span data-l10n=":js-moveGripTo-help">turn the grip to the angle</span></li>' +
+          '    <li><em>mearm.openGrip()</em> <span data-l10n=":js-openGrip-help">open the grip</span></li>' +
+          '    <li><em>mearm.closeGrip()</em> <span data-l10n=":js-closeGrip-help">close the grip</span></li>' +
+          '    <li><em>mearm.moveBaseTo(angle)</em> <span data-l10n=":js-moveBaseTo-help">turn the base to the angle</span></li>' +
+          '    <li><em>mearm.moveRightTo(angle)</em> <span data-l10n=":js-moveRightTo-help">turn the right part to the angle</span></li>' +
+          '    <li><em>mearm.moveLeftTo(angle)</em> <span data-l10n=":js-moveLeftTo-help">turn the left part to the angle</span></li>' +
+          '    <li><em>mearm.moveGripTo(angle)</em> <span data-l10n=":js-moveGripTo-help">turn the grip to the angle</span></li>' +
           '  </ul>' +
           '</div>' +
           '<div id="controlBar">' +

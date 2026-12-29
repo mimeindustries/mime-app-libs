@@ -1,0 +1,87 @@
+// MeArm's look for the Blockly, JavaScript and Python apps. It goes after editor/editor.scss
+#editor{
+  box-sizing:border-box;
+  border:2px solid var(--mearm-navy);
+  border-bottom:0;
+  border-radius:16px 16px 0 0;
+  overflow:hidden;
+}
+#controlBar{
+  box-sizing:border-box;
+  border:2px solid var(--mearm-navy);
+  border-top:0;
+  border-radius:0 0 16px 16px;
+  overflow:hidden;
+}
+
+// ---- Code ----
+
+#editor.ace_editor{
+  color:var(--mearm-navy);
+  line-height:1.6;
+  .ace_gutter{ background:var(--mearm-ice); color:var(--mearm-slate); }
+  .ace_gutter-active-line, .ace_marker-layer .ace_active-line{ background:var(--mearm-ice); }
+  .ace_marker-layer .ace_selection{ background:var(--mearm-line); }
+  .ace_cursor{ color:var(--mearm-navy); }
+  .ace_keyword:not(.ace_operator), .ace_storage{ color:var(--mearm-blue); font-weight:700; }
+  .ace_keyword.ace_operator, .ace_support.ace_function, .ace_variable, .ace_entity, .ace_identifier{ color:var(--mearm-navy); }
+  .ace_constant, .ace_string, .ace_numeric{ color:var(--mearm-blue); }
+  .ace_comment{ color:var(--mearm-slate); }
+}
+
+#helpButton{ right:32px; }
+#help{
+  box-sizing:border-box;
+  right:18px;
+  width:min(400px, 60%);
+  // Below the button
+  margin-top:24px;
+  padding:20px;
+  border:2px solid var(--mearm-navy);
+  border-radius:16px;
+  background:var(--mearm-ice);
+  h2{ font-size:22px; line-height:1.2; }
+  p, li{ font-size:16px; line-height:1.4; }
+  li{ margin:12px 0; }
+  em{ display:block; font:700 15px/1.5 Menlo, Consolas, monospace; }
+  .version{ color:var(--mearm-slate); }
+}
+#console{
+  button{ white-space:nowrap; }
+  right:32px;
+  bottom:86px;
+  pre{
+    background:var(--mearm-navy-deep);
+    color:var(--mearm-white);
+    border:2px solid var(--mearm-navy);
+    border-radius:14px;
+    padding:12px 14px 54px;
+    height:190px;
+  }
+}
+
+// ---- Blockly ----
+
+#editor .blocklyToolbox{ padding:8px; background:var(--mearm-ice); }
+#editor .blocklyToolboxCategory{
+  // The colour of its blocks is a stripe on the left
+  border-radius:4px 12px 12px 4px;
+  display:flex;
+  align-items:center;
+  height:42px;
+  margin-bottom:4px;
+  padding:0 12px 0 6px;
+  .blocklyToolboxCategoryLabel{ color:var(--mearm-navy); font:500 17px Roboto, Arial, sans-serif; }
+}
+#editor .blocklyToolboxSelected{
+  background:var(--mearm-yellow) !important;
+  .blocklyToolboxCategoryLabel{ font-weight:700; }
+}
+
+@media (max-width:960px), (max-height:500px){
+  #console{ bottom:74px; right:22px; }
+  #helpButton{ right:22px; }
+}
+@media (max-width:760px){
+  #help{ width:calc(100% - 28px); right:14px; }
+}

@@ -38,7 +38,7 @@ var setUpAngleRanges = function(app){
       block.insertBefore(p.hint, p.angle.nextSibling);
     }
     var r = mearm.jointRange(p.servo.value);
-    var text = r ? '(' + r.min + '\u2013' + r.max + '\u00b0)' : '';
+    var text = r ? '(' + r.min + ' to ' + r.max + '\u00b0)' : '';
     // Only touch the text when it changes: the MutationObserver below would
     // otherwise see every rewrite and call refresh again, forever
     if(p.hint.textContent !== text) p.hint.textContent = text;
