@@ -39,7 +39,7 @@ var init = function(){
   };
   var NAMES = ['base', 'right', 'left'];
 
-  // A picture of the pose, with the joint that's being lined up in red
+  // A picture of the pose, with the joint that's being lined up in blue
   var picture = function(joint, angle){
     var pose = {}, rad = Math.PI / 180;
     NAMES.forEach(function(name){ pose[name] = name === joint ? angle : HOME[name]; });
@@ -68,12 +68,11 @@ var init = function(){
   }).join('');
 
   qs('#app').innerHTML = '\
-<h1>Calibrate MeArm</h1>\
 <p>This makes the angles that you use in programs match the real angles of the arm. The arm moves to a position, then you nudge it until it is lined up properly.</p>\
 <p>Put MeArm on a flat table with nothing in its way. Start with the base, then do the upper arm, then the forearm.</p>\
 <p id="oldFirmware" class="hidden">Update MeArm\'s firmware to calibrate it.</p>\
 <div id="joints">' + NAMES.map(function(name, i){
-    return '<h2>Step ' + ['one', 'two', 'three'][i] + ': ' + JOINTS[name].title + '</h2>\
+    return '<section class="joint"><h2>Step ' + ['one', 'two', 'three'][i] + ': ' + JOINTS[name].title + '</h2>\
 <p>' + JOINTS[name].intro + '</p>\
 <div id="' + name + 'Cal" class="cal connectrequired">\
   <div class="step stepone"><button class="start">Start</button></div>\
@@ -85,16 +84,16 @@ var init = function(){
   </div>\
   <div class="step done hidden"><span class="result"></span> <button class="start">Do it again</button></div>\
   <p class="error"></p>\
-</div>';
+</div></section>';
   }).join('') + '\
-<h2>Check it</h2>\
+<section><h2>Check it</h2>\
 <p>The arm should point straight ahead, with the upper arm upright and the forearm level.</p>\
-<div id="check" class="cal connectrequired"><button>Move there</button></div>\
-<h2>The claw</h2>\
-<p>To change how far the claw opens and closes, use Adjust limits in the joints menu at the top of the page.</p>\
-<h2>Reset</h2>\
+<div id="check" class="cal connectrequired"><button>Move there</button></div></section>\
+<section><h2>The claw</h2>\
+<p>To change how far the claw opens and closes, use Adjust limits in the joints menu at the top of the page.</p></section>\
+<section><h2>Reset</h2>\
 <p>To remove the calibration from all of the joints, click the button below:</p>\
-<div id="reset" class="cal connectrequired"><button>Reset</button></div>\
+<div id="reset" class="cal connectrequired"><button>Reset</button></div></section>\
 </div>';
 
   function click(el, fn){

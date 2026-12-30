@@ -88,6 +88,7 @@ MearmBlockly.prototype = {
       // Rounded blocks, like the ones in Scratch
       renderer: 'zelos',
       theme: this.theme(),
+      grid: {spacing: 30, length: 2, colour: '#c3d0de'},
       trashcan: true,
       zoom: {controls: true, wheel: false, pinch: true, startScale: 0.75, minScale: 0.4, maxScale: 2},
       move: {scrollbars: true, drag: true, wheel: true}
@@ -112,7 +113,8 @@ MearmBlockly.prototype = {
       name: 'robot',
       base: Blockly.Themes.Zelos,
       blockStyles: blocks,
-      categoryStyles: categories
+      categoryStyles: categories,
+      fontStyle: {family: 'Roboto, Arial, sans-serif'}
     });
   },
   initControls: function(id){ 

@@ -1,0 +1,141 @@
+// MeArm's look for the drag and drop UI. It goes after builtin-ui/BuiltinUI.scss
+#app.editor{
+  gap:16px;
+  padding:16px;
+  min-height:15rem; // so it fits on a phone on its side
+
+  .container{
+    border:2px solid var(--mearm-navy);
+    border-radius:16px;
+    overflow:hidden;
+    background:var(--mearm-white);
+  }
+  .container.left{ border-color:var(--mearm-ice); }
+  .container h2{
+    background:var(--mearm-navy);
+    font-size:20px;
+    padding:12px 18px;
+  }
+  .left h2{ margin:-2px -2px 0; }
+  .left{ flex-basis:min(21rem, 36%); }
+  .right{ max-width:none; }
+
+  .functionList{ background:var(--mearm-ice); padding:16px; }
+  .program{ max-width:560px; margin:0 auto; padding:16px; }
+
+  .function{
+    border:2px solid var(--mearm-blue);
+    border-radius:16px;
+    min-height:56px;
+    padding:7px 12px;
+    font-size:18px;
+    text-align:center;
+    background:var(--mearm-white);
+    // In the middle, however many lines there are
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    align-content:center;
+    justify-content:center;
+    column-gap:4px;
+  }
+  .program .function{ margin-bottom:8px; }
+  .functionList .function{
+    margin:0 0 14px;
+    box-shadow:8px 8px 12px -5px rgba(18, 38, 63, 0.35);
+  }
+  .fn-repeat ol{
+    flex:1 0 100%;
+    min-height:44px;
+    margin:7px 0 4px;
+    padding:7px;
+    border:2px dashed var(--mearm-line);
+    border-radius:12px;
+    .function:last-of-type{ margin-bottom:0; }
+  }
+
+  // What MeArm is doing now
+  .program .function.active{ background:var(--mearm-white); }
+  .program .function.active:not(:has(.active)){
+    background:var(--mearm-yellow);
+    &:after{
+      content:'\25B6\FE0E\00A0Running';
+      margin-left:10px;
+      font-size:15px;
+      font-weight:700;
+    }
+  }
+
+  .program .hint{
+    border:2px dashed var(--mearm-blue);
+    border-radius:16px;
+    padding:14px;
+    font-size:17px;
+    color:var(--mearm-slate);
+  }
+  .fn-repeat .hint{ border:0; padding:4px; font-size:15px; }
+  .placeholder{
+    border:2px dashed var(--mearm-blue);
+    border-radius:16px;
+    background:var(--mearm-ice);
+  }
+  .dragged{ box-shadow:8px 8px 18px rgba(18, 38, 63, 0.35); }
+
+  input, select{
+    height:40px;
+    border:2px solid var(--mearm-slate);
+    border-radius:10px;
+    background-color:var(--mearm-white);
+    font-size:17px;
+    padding:0 7px;
+  }
+  .rangeHint{ font-size:14px; color:var(--mearm-slate); }
+  input.outOfRange, input.invalid{
+    border-color:var(--mearm-red-text);
+    outline:2px solid var(--mearm-red-text);
+    background:var(--mearm-white);
+    color:var(--mearm-red-text);
+  }
+  input.outOfRange + .rangeHint{ color:var(--mearm-red-text); font-weight:700; }
+  input.clamped{ background:var(--mearm-yellow); }
+}
+@keyframes justAdded{
+  from{ background-color:var(--mearm-yellow); }
+  to{ background-color:var(--mearm-white); }
+}
+
+@media (max-width:960px), (max-height:500px){
+  #app.editor{
+    gap:10px;
+    padding:10px;
+    .container h2{ font-size:18px; padding:8px 14px; }
+    .functionList, .program{ padding:10px; }
+    .functionList .function{ margin-bottom:10px; }
+  }
+}
+
+// Phones: the program, then the toolbox where a thumb can reach it, then the buttons
+@media (max-width:40em){
+  #app.editor{
+    gap:0;
+    padding:0;
+    .right{ display:contents; }
+    .left{ order:3; max-height:36%; border:0; border-radius:0; background:var(--mearm-ice); }
+    .right h2{ order:1; }
+    .programWrapper{ order:2; }
+    .buttons{ order:4; }
+    .container h2{
+      margin:0;
+      padding:10px 12px 0;
+      background:none;
+      color:var(--mearm-navy);
+      font-size:18px;
+    }
+    .functionList{ background:none; padding:8px 12px 14px; gap:10px; }
+    .functionList .function{ flex:1 1 28%; margin:0; min-height:48px; font-size:17px; }
+    .functionList .fn-move, .functionList .fn-repeat{ flex-basis:100%; }
+    // It's easier to see what's in the toolbox without the space inside this
+    .functionList .fn-repeat ol{ display:none; }
+    .function{ padding:5px 8px; min-height:52px; font-size:17px; }
+  }
+}

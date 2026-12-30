@@ -1,72 +1,140 @@
-// The Calibrate page for MeArm. It looks like Mirobot's (calibrate.scss), but only changes the page and not the header,
-// which has headings and paragraphs in it as well on MeArm
+// The Calibrate page for MeArm. The colours come from mearm-wifi/theme/base.scss
 #app{
-  max-width:700px;
-  h1,h2{
-    font-weight:bold;
-    font-size:125%;
-  }
-  h1{
-    font-size:175%;
-  }
-  h1,h2,p,.cal{
-    margin:10px 0;
+  box-sizing:border-box;
+  max-width:1160px;
+  margin-left:auto;
+  margin-right:auto;
+  padding:20px 20px 28px;
+  font-size:17px;
+  line-height:1.45;
+  > p{
+    max-width:880px;
+    margin-bottom:10px;
+    font-size:18px;
   }
   .hidden{
     display:none;
   }
 }
-.cal{
-  border:1px solid #DDD;
-  padding:5px;
-  background-color:#EEE;
-  color:#999;
-  .error{
-    color:#D12121;
+// A box for each part, three on a line
+#joints{
+  display:grid;
+  grid-template-columns:repeat(6, 1fr);
+  gap:16px;
+  margin-top:18px;
+  section{
+    grid-column:span 2;
+    box-sizing:border-box;
+    min-width:0;
+    padding:20px;
+    border:2px solid var(--mearm-ice);
+    border-radius:16px;
+    background:var(--mearm-ice);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  // Then there are two joints left, so make those fill a line
+  &:has(.lineup:not(.hidden)) .joint{ grid-column:span 3; }
+  // The joint that's being lined up. It goes first
+  .joint:has(.lineup:not(.hidden)):has(.lineup:not(.hidden)){
+    grid-column:1 / -1;
+    order:-1;
+    border-color:var(--mearm-blue);
+    background:var(--mearm-white);
+    padding:24px;
+    // Only the instruction is needed now
+    > p{ display:none; }
+    h2{ font-size:26px; }
+  }
+  h2{
+    font-size:21px;
+    line-height:1.25;
+    font-weight:700;
   }
 }
-.connected .cal{
-  background-color:#cfffd1;
-  border-color:#a9fdad;
-  color:#000;
+#oldFirmware{
+  font-weight:700;
+}
+.cal{
+  margin-top:auto;
+  .error{
+    color:var(--mearm-red-text);
+    font-weight:700;
+    &:not(:empty){ margin-top:10px; }
+  }
+  .result{
+    display:block;
+    margin-bottom:10px;
+  }
+}
+.lineup{
+  display:grid;
+  grid-template-columns:minmax(0, 290px) auto auto 1fr;
+  gap:14px 12px;
+  align-items:center;
+  .picture{ grid-column:1; grid-row:1 / 4; padding-right:16px; }
+  .instruction{ grid-column:2 / -1; font-size:18px; align-self:end; }
+  .nudge{ grid-column:2 / -1; }
+  .next, .cancel{ align-self:start; }
 }
 .nudge{
   display:flex;
   flex-wrap:wrap;
-  align-items:center;
-  gap:6px;
-  margin:10px 0;
+  gap:8px;
 }
-.nudge button{
-  min-width:44px;
-  min-height:36px;
+#app .nudge button{
+  min-width:66px;
+  padding:0 8px;
+  border-color:var(--mearm-blue);
+  &:disabled{ border-color:var(--mearm-line); }
+}
+#app .start:enabled, #app #check button:enabled{
+  background:var(--mearm-navy);
+  color:var(--mearm-white);
+  &:hover{ background:var(--mearm-navy-deep); }
+}
+// The one to use next. Without anything being lined up, that's the base because it's the first step
+#app .next:enabled, #joints:not(:has(.lineup:not(.hidden))) #baseCal .stepone .start:enabled{
+  background:var(--mearm-yellow);
+  border-color:var(--mearm-yellow);
+  color:var(--mearm-navy);
+  &:hover{ background:var(--mearm-yellow-pressed); border-color:var(--mearm-yellow-pressed); }
 }
 .pose{
   display:block;
   width:100%;
-  max-width:260px;
-  margin:10px 0;
 }
 .pose .fixed{
-  stroke:#8a94a3;
+  stroke:var(--mearm-line);
   fill:none;
   stroke-width:3;
 }
 .pose .guide{
-  stroke:#8a94a3;
+  stroke:var(--mearm-slate);
   fill:none;
   stroke-width:1.5;
   stroke-dasharray:5 4;
 }
 .pose .other{
-  stroke:#8fc3cd;
+  stroke:var(--mearm-navy);
   stroke-width:9;
   stroke-linecap:round;
   fill:none;
 }
 .pose .moving{
-  stroke:#e8453c;
+  stroke:var(--mearm-blue);
   stroke-width:9;
   stroke-linecap:round;
   fill:none;
+}
+
+@media (max-width:760px){
+  #joints{ display:flex; flex-direction:column; }
+  .lineup{
+    display:flex;
+    flex-wrap:wrap;
+    .instruction, .picture{ flex:1 0 100%; padding:0; }
+    .picture{ max-width:290px; margin:0 auto; }
+  }
 }

@@ -33,12 +33,12 @@ var init = function(){
           '  <h2>Controlling MeArm with Python</h2>' +
           '  <p data-l10n=":js-help-intro">Use these simple commands to get started controlling MeArm:</p>' +
           '  <ul>' +
-          '    <li><em>m.openGrip()</em> - <span data-l10n=":js-openGrip-help">open the grip</span></li>' +
-          '    <li><em>m.closeGrip()</em> - <span data-l10n=":js-closeGrip-help">close the grip</span></li>' +
-          '    <li><em>m.moveBaseTo(angle)</em> - <span data-l10n=":js-moveBaseTo-help">turn the base to the angle</span></li>' +
-          '    <li><em>m.moveRightTo(angle)</em> - <span data-l10n=":js-moveRightTo-help">turn the right part to the angle</span></li>' +
-          '    <li><em>m.moveLeftTo(angle)</em> - <span data-l10n=":js-moveLeftTo-help">turn the left part to the angle</span></li>' +
-          '    <li><em>m.moveGripTo(angle)</em> - <span data-l10n=":js-moveGripTo-help">turn the grip to the angle</span></li>' +
+          '    <li><em>m.openGrip()</em> <span data-l10n=":js-openGrip-help">open the grip</span></li>' +
+          '    <li><em>m.closeGrip()</em> <span data-l10n=":js-closeGrip-help">close the grip</span></li>' +
+          '    <li><em>m.moveBaseTo(angle)</em> <span data-l10n=":js-moveBaseTo-help">turn the base to the angle</span></li>' +
+          '    <li><em>m.moveRightTo(angle)</em> <span data-l10n=":js-moveRightTo-help">turn the right part to the angle</span></li>' +
+          '    <li><em>m.moveLeftTo(angle)</em> <span data-l10n=":js-moveLeftTo-help">turn the left part to the angle</span></li>' +
+          '    <li><em>m.moveGripTo(angle)</em> <span data-l10n=":js-moveGripTo-help">turn the grip to the angle</span></li>' +
           '  </ul>' +
           '  <p class="version">This is based on Python 3.7, using Skulpt 1.2.0. Some modules are not included.</p>' +
           '</div>' +

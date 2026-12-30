@@ -307,7 +307,7 @@ MeArmControlMenu.prototype.menuHTML = function(joints){
       '<div class="ends"><span class="lo"></span><span class="hi"></span></div>' +
     '</div>';
   }).join('');
-  return '<div id="control" class="menuItem hidden">' +
+  return '<div id="control" class="menuItem hidden" title="Joints">' +
     '<i class="icon fa icon-sliders fa-2x"></i>' + values +
     '<div class="wrapper"><div class="panel">' +
       '<div class="panelHead">' +
